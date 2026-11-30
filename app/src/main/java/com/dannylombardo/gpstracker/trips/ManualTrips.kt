@@ -35,7 +35,7 @@ object ManualTrips {
             ?.takeIf { it.durationMillis > 0 && it.distanceMeters > 0 }
             ?.let { it.distanceMeters / (it.durationMillis / 1000.0) }
             ?: (FALLBACK_SPEED_KMH / 3.6)
-        return (distanceMeters / speed * 1000).toLong().coerceAtLeast(60_000L)
+        return Math.round(distanceMeters / speed * 1000).coerceAtLeast(60_000L)
     }
 
     /** The drive to save; [existing] keeps its id, car history and bin state when editing. */
