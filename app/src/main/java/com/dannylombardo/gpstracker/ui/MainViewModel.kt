@@ -23,6 +23,14 @@ import com.dannylombardo.gpstracker.tracking.DriveTrackingService
 import com.dannylombardo.gpstracker.tracking.DriverCheck
 import com.dannylombardo.gpstracker.tracking.Permissions
 import com.dannylombardo.gpstracker.tracking.TrackingPrefs
+import com.dannylombardo.gpstracker.garage.GarageRepository
+import com.dannylombardo.gpstracker.garage.PlaceKind
+import com.dannylombardo.gpstracker.trips.ManualTrips
+import com.dannylombardo.gpstracker.trips.Place
+import com.dannylombardo.gpstracker.trips.PlaceSearch
+import com.dannylombardo.gpstracker.trips.PlannedRoute
+import com.dannylombardo.gpstracker.trips.Polyline
+import com.dannylombardo.gpstracker.trips.Routing
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -33,6 +41,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -224,6 +233,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _fuelDraft = MutableStateFlow<FuelUp?>(null)
     val fuelDraft: StateFlow<FuelUp?> = _fuelDraft.asStateFlow()
 
+    /** The trip being typed in by hand in the "Add trip" sheet, if it's open. */
+    private val _tripDraft = MutableStateFlow<Trip?>(null)
+    val tripDraft: StateFlow<Trip?> = _tripDraft.asStateFlow()
+
+    /** Places to pick from before typing anything: the Garage's saved places, then places from earlier hand-typed trips. */
+    val suggestedPlaces: StateFlow<List<Pair<Place, PlaceKind?>>> = combine(
+        GarageRepository.get(application).places,
+        finishedTrips,
+    ) { saved, trips ->
+        val fromGarage = saved.sortedBy { PlaceKind.entries.indexOf(runCatching { PlaceKind.valueOf(it.kind) }.getOrDefault(PlaceKind.OTHER)) }
+            .map { Place(it.name, null, it.latitude, it.longitude) to runCatching { PlaceKind.valueOf(it.kind) }.getOrNull() }
+        val recent = trips.asSequence()
+            .filter { it.isManual }
+            .flatMap { ManualTrips.endpoints(it).toList() }
+            .filterNotNull()
+            .map { Pair<Place, PlaceKind?>(it, null) }
+        (fromGarage + recent).distinctBy { it.first.name.lowercase() }.take(8)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Where the last recorded drive ended, so place search can prefer results nearby. */
+    private var searchBias: Place? = null
+
     /** Whether the Settings page is open. */
     private val _settingsOpen = MutableStateFlow(false)
     val settingsOpen: StateFlow<Boolean> = _settingsOpen.asStateFlow()
@@ -314,10 +345,60 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun routePoints(tripId: Long): List<RoutePoint> = repository.routePoints(tripId)
 
-    suspend fun routePreview(tripId: Long): List<LatLon> =
-        routePreviews[tripId] ?: RouteProfile.thin(repository.routePoints(tripId), maxPoints = 120)
-            .map { LatLon(it.latitude, it.longitude) }
-            .also { routePreviews[tripId] = it }
+    suspend fun routePreview(trip: Trip): List<LatLon> =
+        routePreviews[trip.id] ?: run {
+            if (trip.isManual) {
+                trip.plannedRoute?.let(Polyline::decode).orEmpty()
+            } else {
+                RouteProfile.thin(repository.routePoints(trip.id), maxPoints = 120)
+                    .map { LatLon(it.latitude, it.longitude) }
+            }
+        }.also { routePreviews[trip.id] = it }
+
+    /**
+     * Opens the "Add trip" sheet: blank, or [trip] to edit one typed in earlier. A new one
+     * goes to the shown car, else the active one, and starts as someone else's drive since
+     * that's when the phone misses one.
+     */
+    fun openManualTrip(trip: Trip? = null) {
+        if (trip != null) {
+            _tripDraft.value = trip
+            return
+        }
+        viewModelScope.launch {
+            val carId = viewedCarId.value ?: carRepository.activeCarId()
+            _tripDraft.value = Trip(
+                startTime = System.currentTimeMillis() - 60 * 60_000L,
+                isMine = false,
+                carId = carId,
+                isManual = true,
+            )
+        }
+    }
+
+    fun closeManualTrip() {
+        _tripDraft.value = null
+    }
+
+    fun saveManualTrip(form: ManualTrips.Form) {
+        val existing = _tripDraft.value?.takeIf { it.id != 0L }
+        _tripDraft.value = null
+        val trip = ManualTrips.toTrip(form, existing)
+        routePreviews.remove(trip.id)
+        viewModelScope.launch { repository.saveManualTrip(trip) }
+    }
+
+    /** Places matching what's typed, nearest the last drive first; null when the search couldn't be done. */
+    suspend fun searchPlaces(query: String): List<Place>? {
+        if (searchBias == null) {
+            searchBias = finishedTrips.first().firstOrNull { !it.isManual }?.let { last ->
+                repository.lastPoint(last.id)?.let { Place("", null, it.latitude, it.longitude) }
+            }
+        }
+        return PlaceSearch.search(query, near = searchBias)
+    }
+
+    suspend fun planRoute(from: Place, to: Place): PlannedRoute? = Routing.route(from, to)
 
     /** Fill-ups the app spotted on this drive's stops. */
     fun fuelUpsForTrip(tripId: Long): Flow<List<FuelUp>> =

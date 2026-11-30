@@ -36,6 +36,21 @@ Tap any drive to open its page:
 - Any fill-up logged at a gas station stop on that drive.
 - A delete button, for a drive that should not be there at all (a bus ride, say).
 
+## Trips added by hand
+
+For a drive the phone didn't record (someone else had the car, say), tap **+** on the **Drives**
+tab or **Add a trip the phone missed** under today's drives.
+
+- Search where it left from and where it went. Search uses Photon (OpenStreetMap data, no API
+  key); saved places from the Garage and places from earlier hand-typed trips are offered first.
+- The road distance and usual time come from the public OSRM router (also OpenStreetMap, no key).
+  The kilometres can be changed, and **Round trip** doubles them for there and back.
+- Pick when it left, the car, and **Me** or **Someone else** (the default). The usual rules apply:
+  someone else's trips are kept and show in Everyone's driving but stay out of your own totals.
+- The trip's page shows the planned route, the place names and an **Edit trip** button. It has no
+  speed trace, and its times are an estimate.
+- Only what's typed into search and the two picked places' coordinates leave the phone.
+
 ## Weekly overview
 
 The **Drives** tab shows one week at a time, Monday to Sunday, with the arrows stepping back
