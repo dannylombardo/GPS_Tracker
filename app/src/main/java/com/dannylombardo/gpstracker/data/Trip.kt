@@ -1,5 +1,6 @@
 package com.dannylombardo.gpstracker.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -12,6 +13,11 @@ import androidx.room.PrimaryKey
  * [carId] is the car it was driven in. [deletedAt] is set while the drive sits in
  * Recently deleted: it's left out of everything until restored, or removed for good
  * once it has been there for [DriveBin.KEEP_DAYS] days.
+ *
+ * A trip typed in by hand (one the phone didn't record, say someone else had the car)
+ * has [isManual] set, no route points, the place names it went between, and the road
+ * route worked out for it as an encoded polyline in [plannedRoute]. Its times are an
+ * estimate and it has no top speed.
  */
 @Entity(tableName = "trips")
 data class Trip(
@@ -23,6 +29,11 @@ data class Trip(
     val isMine: Boolean? = null,
     val carId: Long? = null,
     val deletedAt: Long? = null,
+    @ColumnInfo(defaultValue = "0") val isManual: Boolean = false,
+    val fromPlace: String? = null,
+    val toPlace: String? = null,
+    val plannedRoute: String? = null,
+    @ColumnInfo(defaultValue = "0") val isRoundTrip: Boolean = false,
 ) {
     val countsAsMine: Boolean get() = isMine != false
 

@@ -38,6 +38,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.rounded.AddRoad
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LocationOn
@@ -75,6 +76,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.horizontalScroll
@@ -203,6 +205,15 @@ internal fun DrivesScreen(viewModel: MainViewModel, listState: LazyListState, pa
                         onClick = { viewModel.openTrip(trip.id) },
                     )
                 }
+            }
+        }
+        item(key = "add-trip") {
+            Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
+                TintedButton(
+                    "Add a trip the phone missed",
+                    onClick = { viewModel.openManualTrip() },
+                    icon = Icons.Rounded.AddRoad,
+                )
             }
         }
     }
@@ -357,7 +368,7 @@ private fun AnswerBanner(count: Int, onClick: () -> Unit) {
 @Composable
 internal fun DriveRow(trip: Trip, carName: String?, viewModel: MainViewModel, onClick: () -> Unit) {
     val end = trip.endTime ?: trip.startTime
-    val route by produceState<List<LatLon>?>(null, trip.id) { value = viewModel.routePreview(trip.id) }
+    val route by produceState<List<LatLon>?>(null, trip.id, trip.plannedRoute) { value = viewModel.routePreview(trip) }
     GlassCard(
         onClick = onClick,
         modifier = Modifier.alpha(if (trip.countsAsMine) 1f else 0.55f),
@@ -390,15 +401,23 @@ internal fun DriveRow(trip: Trip, carName: String?, viewModel: MainViewModel, on
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
-                    "${formatDuration(end - trip.startTime)} · avg ${formatSpeed(trip.averageSpeedMetersPerSecond)}" +
+                    (if (trip.isManual) manualRouteLabel(trip) ?: "Added by hand" else
+                        "${formatDuration(end - trip.startTime)} · avg ${formatSpeed(trip.averageSpeedMetersPerSecond)}") +
                         (carName?.let { " · $it" } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                when (trip.isMine) {
-                    null -> Pill("Who drove?", MaterialTheme.apple.orange.copy(alpha = 0.16f), MaterialTheme.apple.orange)
-                    false -> Pill("Someone else", MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurfaceVariant)
-                    true -> Unit
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    when (trip.isMine) {
+                        null -> Pill("Who drove?", MaterialTheme.apple.orange.copy(alpha = 0.16f), MaterialTheme.apple.orange)
+                        false -> Pill("Someone else", MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurfaceVariant)
+                        true -> Unit
+                    }
+                    if (trip.isManual) {
+                        Pill("Added by hand", MaterialTheme.apple.blue.copy(alpha = 0.14f), MaterialTheme.apple.blue)
+                    }
                 }
             }
             Column(horizontalAlignment = Alignment.End) {
@@ -407,6 +426,13 @@ internal fun DriveRow(trip: Trip, carName: String?, viewModel: MainViewModel, on
             }
         }
     }
+}
+
+/** "Home → Costco" for a trip typed in by hand, with a two-way arrow for a round trip. */
+internal fun manualRouteLabel(trip: Trip): String? {
+    val from = trip.fromPlace ?: return null
+    val to = trip.toPlace ?: return null
+    return "$from ${if (trip.isRoundTrip) "⇄" else "→"} $to"
 }
 
 @Composable

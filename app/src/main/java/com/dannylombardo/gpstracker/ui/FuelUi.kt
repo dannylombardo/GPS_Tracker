@@ -2,6 +2,7 @@ package com.dannylombardo.gpstracker.ui
 
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
+import android.content.Context
 import android.text.format.DateFormat as AndroidDateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -140,29 +141,7 @@ private fun FuelUpForm(
         }
     }
 
-    fun pickDateTime() {
-        val calendar = Calendar.getInstance().apply { timeInMillis = time }
-        DatePickerDialog(
-            context,
-            { _, year, month, day ->
-                calendar.set(year, month, day)
-                TimePickerDialog(
-                    context,
-                    { _, hour, minute ->
-                        calendar.set(Calendar.HOUR_OF_DAY, hour)
-                        calendar.set(Calendar.MINUTE, minute)
-                        time = calendar.timeInMillis
-                    },
-                    calendar.get(Calendar.HOUR_OF_DAY),
-                    calendar.get(Calendar.MINUTE),
-                    AndroidDateFormat.is24HourFormat(context),
-                ).show()
-            },
-            calendar.get(Calendar.YEAR),
-            calendar.get(Calendar.MONTH),
-            calendar.get(Calendar.DAY_OF_MONTH),
-        ).apply { datePicker.maxDate = System.currentTimeMillis() }.show()
-    }
+    fun pickDateTime() = showDateTimePicker(context, time) { time = it }
 
     val sheetShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
     Column(
@@ -260,9 +239,34 @@ private fun FuelUpForm(
     }
 }
 
+/** The phone's date picker then time picker, for a moment no later than today. */
+internal fun showDateTimePicker(context: Context, time: Long, onPick: (Long) -> Unit) {
+    val calendar = Calendar.getInstance().apply { timeInMillis = time }
+    DatePickerDialog(
+        context,
+        { _, year, month, day ->
+            calendar.set(year, month, day)
+            TimePickerDialog(
+                context,
+                { _, hour, minute ->
+                    calendar.set(Calendar.HOUR_OF_DAY, hour)
+                    calendar.set(Calendar.MINUTE, minute)
+                    onPick(calendar.timeInMillis)
+                },
+                calendar.get(Calendar.HOUR_OF_DAY),
+                calendar.get(Calendar.MINUTE),
+                AndroidDateFormat.is24HourFormat(context),
+            ).show()
+        },
+        calendar.get(Calendar.YEAR),
+        calendar.get(Calendar.MONTH),
+        calendar.get(Calendar.DAY_OF_MONTH),
+    ).apply { datePicker.maxDate = System.currentTimeMillis() }.show()
+}
+
 /** A word-only bar button on the sheet, like iOS's Cancel and Save. */
 @Composable
-private fun SheetTextButton(
+internal fun SheetTextButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -282,7 +286,7 @@ private fun SheetTextButton(
 
 /** A grouped row with its label on the left and a right-aligned number field. */
 @Composable
-private fun NumberRow(label: String, value: String, onChange: (String) -> Unit, placeholder: String, unit: String) {
+internal fun NumberRow(label: String, value: String, onChange: (String) -> Unit, placeholder: String, unit: String) {
     FieldRow(label, value, onChange, placeholder, KeyboardType.Decimal, unit)
 }
 

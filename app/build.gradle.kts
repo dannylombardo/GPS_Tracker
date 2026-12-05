@@ -14,8 +14,8 @@ android {
         applicationId = "com.dannylombardo.gpstracker"
         minSdk = 29
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.6.0"
+        versionCode = 7
+        versionName = "0.7.0"
     }
 
     signingConfigs {
@@ -75,4 +75,6 @@ dependencies {
     implementation(libs.haze)
 
     testImplementation(libs.junit)
+    // The real org.json, since Android's copy is only stubs in plain unit tests.
+    testImplementation(libs.org.json)
 }

@@ -114,6 +114,8 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel) {
     val cars by viewModel.cars.collectAsStateWithLifecycle()
     val fuelDraft by viewModel.fuelDraft.collectAsStateWithLifecycle()
     val fuelUpStats by viewModel.fuelUpStats.collectAsStateWithLifecycle()
+    val tripDraft by viewModel.tripDraft.collectAsStateWithLifecycle()
+    val suggestedPlaces by viewModel.suggestedPlaces.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(Tab.Drives) }
     // Kept out here so each tab is scrolled where you left it after visiting a drive.
     val drivesList = rememberLazyListState()
@@ -157,8 +159,8 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel) {
         else -> Page.Tabs
     }
 
-    // The fill-up sheet handles Back itself while it's open.
-    BackHandler(enabled = page != Page.Tabs && fuelDraft == null) {
+    // The fill-up and trip sheets handle Back themselves while they're open.
+    BackHandler(enabled = page != Page.Tabs && fuelDraft == null && tripDraft == null) {
         when (page) {
             is Page.Drive -> viewModel.closeTrip()
             Page.Bin -> viewModel.closeBin()
@@ -224,6 +226,20 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel) {
             onDismiss = viewModel::closeFuelUp,
         )
 
+        // A trip typed in by hand slides up the same way.
+        ManualTripSheet(
+            draft = tripDraft,
+            cars = cars,
+            viewModel = viewModel,
+            suggestions = suggestedPlaces,
+            onDelete = {
+                tripDraft?.let { trip ->
+                    viewModel.closeManualTrip()
+                    viewModel.moveToBin(trip.id)
+                }
+            },
+        )
+
         // The Garage's own pages (live dash, upkeep, recaps...) slide in over everything.
         GarageOverlay(garage, onOpenTrip = viewModel::openTrip)
 
@@ -273,6 +289,15 @@ private fun TabsPage(
         showTitle = titleGone,
         bottomSpace = TabBarSpace,
         actions = {
+            if (tab == Tab.Drives) {
+                GlassIconButton(
+                    Icons.Rounded.Add,
+                    contentDescription = "Add a trip by hand",
+                    onClick = { viewModel.openManualTrip() },
+                    tint = MaterialTheme.colorScheme.primary,
+                    iconSize = 26.dp,
+                )
+            }
             if (tab == Tab.Fuel) {
                 GlassIconButton(
                     Icons.Rounded.Add,

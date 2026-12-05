@@ -3,12 +3,16 @@ package com.dannylombardo.gpstracker.data
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface TripDao {
     @Insert
     suspend fun insertTrip(trip: Trip): Long
+
+    @Update
+    suspend fun updateTrip(trip: Trip)
 
     @Insert
     suspend fun insertPoint(point: RoutePoint)

@@ -81,6 +81,12 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.ui.draw.shadow
 import com.dannylombardo.gpstracker.ui.theme.tabular
 import kotlinx.coroutines.Dispatchers
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.dannylombardo.gpstracker.trips.Polyline
+import androidx.compose.material.icons.rounded.EditRoad
+import androidx.compose.material.icons.rounded.Edit
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
@@ -139,7 +145,22 @@ internal fun DriveDetailScreen(tripId: Long, viewModel: MainViewModel, onBack: (
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val fuelUpStats by viewModel.fuelUpStats.collectAsStateWithLifecycle()
     val cars by viewModel.cars.collectAsStateWithLifecycle()
-    val route by produceState<RouteData?>(null, tripId) {
+    val trip = loaded?.trip
+    val primary = MaterialTheme.colorScheme.primary
+    val route by produceState<RouteData?>(null, tripId, trip?.isManual, trip?.plannedRoute) {
+        val current = loaded ?: return@produceState
+        val manual = current.trip?.takeIf { it.isManual }
+        if (manual != null) {
+            // A trip typed in by hand only has the road route worked out for it, drawn in one colour.
+            val line = manual.plannedRoute?.let(Polyline::decode).orEmpty()
+            value = RouteData(
+                points = line,
+                stretches = listOf(ColoredStretch(primary, line)),
+                profile = RouteProfile.of(emptyList()),
+                fixes = emptyList(),
+            )
+            return@produceState
+        }
         val points = viewModel.routePoints(tripId)
         value = withContext(Dispatchers.Default) {
             RouteData(
@@ -156,7 +177,6 @@ internal fun DriveDetailScreen(tripId: Long, viewModel: MainViewModel, onBack: (
     // The moment picked on the speed chart or the map slider; both show it and both move it.
     var selectedTime by remember(tripId) { mutableStateOf<Long?>(null) }
     val scroll = rememberScrollState()
-    val trip = loaded?.trip
 
     // The full screen map is drawn over the page rather than in a dialog window, so it gets
     // the real system bar insets and its slider sits above the navigation bar.
@@ -169,6 +189,7 @@ internal fun DriveDetailScreen(tripId: Long, viewModel: MainViewModel, onBack: (
                 if (trip?.deletedAt != null) {
                     GlassTextButton("Restore", onClick = { viewModel.restoreTrip(trip.id) })
                 } else if (trip != null) {
+                    if (trip.isManual) GlassTextButton("Edit", onClick = { viewModel.openManualTrip(trip) })
                     GlassIconButton(
                         Icons.Outlined.Delete,
                         contentDescription = "Delete drive",
@@ -197,14 +218,18 @@ internal fun DriveDetailScreen(tripId: Long, viewModel: MainViewModel, onBack: (
                 ) {
                     if (trip.deletedAt != null) BinnedNotice(trip.deletedAt)
                     MapPreview(
-                        trip.id,
+                        trip,
                         route,
                         selectedTime = selectedTime,
                         onSelect = { selectedTime = it },
                         onExpand = { fullMap = true },
                     )
                     Summary(trip)
-                    Stats(trip, route?.profile)
+                    if (trip.isManual) {
+                        ManualTripCard(trip, onEdit = { viewModel.openManualTrip(trip) })
+                    } else {
+                        Stats(trip, route?.profile)
+                    }
                     route?.profile?.takeIf { it.speeds.size >= 2 }?.let { profile ->
                         SpeedCard(
                             profile,
@@ -240,9 +265,9 @@ internal fun DriveDetailScreen(tripId: Long, viewModel: MainViewModel, onBack: (
 }
 
 @Composable
-private fun MapPreview(tripId: Long, route: RouteData?, selectedTime: Long?, onSelect: (Long) -> Unit, onExpand: () -> Unit) {
+private fun MapPreview(trip: Trip, route: RouteData?, selectedTime: Long?, onSelect: (Long) -> Unit, onExpand: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        MapBox(tripId, route, selectedTime, onExpand)
+        MapBox(trip.id, route, selectedTime, onExpand, isManual = trip.isManual)
         if (route != null && route.canScrub) {
             DriveSlider(route.profile, selectedTime, onSelect)
         }
@@ -250,7 +275,7 @@ private fun MapPreview(tripId: Long, route: RouteData?, selectedTime: Long?, onS
 }
 
 @Composable
-private fun MapBox(tripId: Long, route: RouteData?, selectedTime: Long?, onExpand: () -> Unit) {
+private fun MapBox(tripId: Long, route: RouteData?, selectedTime: Long?, onExpand: () -> Unit, isManual: Boolean) {
     Box(
         Modifier
             // Grows out of the route thumbnail on the drive's row.
@@ -267,7 +292,7 @@ private fun MapBox(tripId: Long, route: RouteData?, selectedTime: Long?, onExpan
             route.points.size < 2 -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Icons.Rounded.Map, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
-                    "No route was recorded for this drive",
+                    if (isManual) "Added by hand without a route" else "No route was recorded for this drive",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -291,7 +316,7 @@ private fun MapBox(tripId: Long, route: RouteData?, selectedTime: Long?, onExpan
                     size = 36.dp,
                     iconSize = 18.dp,
                 )
-                SpeedLegend(Modifier.align(Alignment.TopStart).padding(10.dp))
+                if (!isManual) SpeedLegend(Modifier.align(Alignment.TopStart).padding(10.dp))
                 MapAttribution(Modifier.align(Alignment.BottomStart))
             }
         }
@@ -310,7 +335,7 @@ private fun FullScreenMap(route: RouteData, selectedTime: Long?, onSelect: (Long
             stretches = route.stretches,
             marker = route.markerAt(selectedTime),
         )
-        SpeedLegend(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp))
+        if (route.fixes.isNotEmpty()) SpeedLegend(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp))
         GlassIconButton(
             Icons.Rounded.Close,
             contentDescription = "Close map",
@@ -444,14 +469,14 @@ private fun Summary(trip: Trip) {
             CountingKm(trip.distanceMeters, style = MaterialTheme.typography.displayMedium)
             Spacer(Modifier.weight(1f))
             Text(
-                formatDuration(end - trip.startTime),
+                (if (trip.isManual) "about " else "") + formatDuration(end - trip.startTime),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 8.dp),
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TimePoint(RouteColors.start, "Start", formatTime(trip.startTime))
+            TimePoint(RouteColors.start, trip.fromPlace.takeIf { trip.isManual } ?: "Start", formatTime(trip.startTime))
             Box(
                 Modifier
                     .weight(1f)
@@ -459,9 +484,44 @@ private fun Summary(trip: Trip) {
                     .height(2.dp)
                     .background(MaterialTheme.colorScheme.outlineVariant, CircleShape),
             )
-            TimePoint(RouteColors.end, "End", formatTime(end))
+            TimePoint(
+                RouteColors.end,
+                (if (trip.isRoundTrip) trip.fromPlace else trip.toPlace).takeIf { trip.isManual } ?: "End",
+                formatTime(end),
+            )
         }
       }
+    }
+}
+
+/** In place of the speed stats on a trip typed in by hand: what it was, and a way to change it. */
+@Composable
+private fun ManualTripCard(trip: Trip, onEdit: () -> Unit) {
+    GlassCard {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(36.dp).background(MaterialTheme.apple.blue, RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.EditRoad, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Added by hand", style = MaterialTheme.typography.titleMedium)
+                    manualRouteLabel(trip)?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            Text(
+                "The phone didn't record this one, so the kilometres come from the road route " +
+                    "(or what you typed) and the times are an estimate. It has no speed trace.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TintedButton("Edit trip", onClick = onEdit, icon = Icons.Rounded.Edit, modifier = Modifier.fillMaxWidth())
+        }
     }
 }
 
@@ -472,7 +532,14 @@ private fun TimePoint(color: Color, label: String, time: String) {
         Spacer(Modifier.width(8.dp))
         Column {
             Text(time, style = MaterialTheme.typography.titleSmall)
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 140.dp),
+            )
         }
     }
 }

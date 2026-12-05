@@ -12,6 +12,10 @@ class TripRepository(private val dao: TripDao) {
     suspend fun startTrip(startTime: Long, carId: Long): Long =
         dao.insertTrip(Trip(startTime = startTime, carId = carId))
 
+    /** Saves a trip typed in by hand, new or edited. Returns its id. */
+    suspend fun saveManualTrip(trip: Trip): Long =
+        if (trip.id == 0L) dao.insertTrip(trip) else trip.id.also { dao.updateTrip(trip) }
+
     suspend fun trip(tripId: Long): Trip? = dao.trip(tripId)
 
     suspend fun addPoint(point: RoutePoint, distanceMeters: Double, topSpeedMetersPerSecond: Double) {

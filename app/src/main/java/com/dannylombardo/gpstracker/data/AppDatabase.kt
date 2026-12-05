@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [Trip::class, RoutePoint::class, FuelUp::class, Car::class], version = 6, exportSchema = true)
+@Database(entities = [Trip::class, RoutePoint::class, FuelUp::class, Car::class], version = 7, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun tripDao(): TripDao
 
@@ -72,6 +72,17 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds trips typed in by hand: where they went between and the route worked out for them. */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE trips ADD COLUMN isManual INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE trips ADD COLUMN fromPlace TEXT")
+                db.execSQL("ALTER TABLE trips ADD COLUMN toPlace TEXT")
+                db.execSQL("ALTER TABLE trips ADD COLUMN plannedRoute TEXT")
+                db.execSQL("ALTER TABLE trips ADD COLUMN isRoundTrip INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         /** A fresh install starts with one car, ready to rename. */
         private val seedFirstCar = object : RoomDatabase.Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
@@ -89,7 +100,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "gps_tracker.db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                     .addCallback(seedFirstCar)
                     .build().also { instance = it }
             }
