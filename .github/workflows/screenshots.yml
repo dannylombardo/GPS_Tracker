@@ -1,9 +1,15 @@
 name: Screenshots
 
-# Run by hand from the Actions tab (or the API) on any branch: builds the debug APK,
-# fills it with demo drives and fill-ups on an emulator, and saves light and dark
-# screenshots of the main screens as the "screenshots" artifact.
+# Builds the debug APK, fills it with demo drives and fill-ups on an emulator, and saves
+# light and dark screenshots of the main screens as the "screenshots" artifact. Runs on
+# pull requests that change the UI, and by hand from the Actions tab.
 on:
+  pull_request:
+    paths:
+      - "app/src/main/java/com/dannylombardo/gpstracker/ui/**"
+      - "app/src/main/res/**"
+      - ".github/screenshots/**"
+      - ".github/workflows/screenshots.yml"
   workflow_dispatch:
 
 jobs:
