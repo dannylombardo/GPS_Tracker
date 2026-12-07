@@ -2,6 +2,11 @@
 # Installs the app, seeds demo data into its database and takes the screenshots.
 set -x
 PKG=com.dannylombardo.gpstracker
+# Give the emulator time to settle so the launcher doesn't throw "isn't responding" dialogs.
+adb wait-for-device
+sleep 30
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION ACCESS_BACKGROUND_LOCATION ACTIVITY_RECOGNITION POST_NOTIFICATIONS BLUETOOTH_CONNECT; do
   adb shell pm grant $PKG android.permission.$p || true

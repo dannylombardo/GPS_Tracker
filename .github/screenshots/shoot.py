@@ -14,8 +14,19 @@ def adb(*args, check=True):
     return subprocess.run(["adb", *args], check=check, capture_output=True, text=True).stdout
 
 
+def dismiss_system_dialogs():
+    """Emulators on CI often show "X isn't responding"; answer Wait so it doesn't cover the app."""
+    for _ in range(3):
+        pos = find("Wait")
+        if pos is None:
+            return
+        adb("shell", "input", "tap", str(pos[0]), str(pos[1]))
+        time.sleep(1)
+
+
 def shot(name):
     time.sleep(2.5)
+    dismiss_system_dialogs()
     with open(f"{OUT}/{name}.png", "wb") as f:
         f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], check=True, capture_output=True).stdout)
     print("shot", name)
