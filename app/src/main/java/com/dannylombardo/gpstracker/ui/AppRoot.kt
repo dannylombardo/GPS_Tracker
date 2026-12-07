@@ -31,7 +31,10 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -248,23 +251,22 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel) {
             Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                // Clear of the floating tab bar when it's showing.
-                .padding(bottom = if (page == Page.Tabs) TabBarSpace else 8.dp),
+                // Clear of the navigation bar when it's showing.
+                .padding(bottom = if (page == Page.Tabs) TabBarSpace + 80.dp else 8.dp),
         ) { data ->
             Snackbar(
                 data,
                 modifier = Modifier.padding(horizontal = 4.dp),
-                shape = RoundedCornerShape(18.dp),
                 containerColor = MaterialTheme.colorScheme.inverseSurface,
                 contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                actionColor = MaterialTheme.apple.blue,
+                actionColor = MaterialTheme.colorScheme.inversePrimary,
                 dismissActionContentColor = MaterialTheme.colorScheme.inverseOnSurface,
             )
         }
     }
 }
 
-/** The two tabs under one frosted top bar, with the floating glass tab bar at the bottom. */
+/** The tabs under one top app bar, with the navigation bar at the bottom. */
 @Composable
 private fun TabsPage(
     tab: Tab,
@@ -287,35 +289,37 @@ private fun TabsPage(
         title = tab.label,
         scrolled = scrolled,
         showTitle = titleGone,
-        bottomSpace = TabBarSpace,
+        bottomSpace = if (tab == Tab.Garage) TabBarSpace else TabBarSpace + 72.dp,
         actions = {
-            if (tab == Tab.Drives) {
-                GlassIconButton(
-                    Icons.Rounded.Add,
-                    contentDescription = "Add a trip by hand",
-                    onClick = { viewModel.openManualTrip() },
-                    tint = MaterialTheme.colorScheme.primary,
-                    iconSize = 26.dp,
-                )
-            }
-            if (tab == Tab.Fuel) {
-                GlassIconButton(
-                    Icons.Rounded.Add,
-                    contentDescription = "Add fill-up",
-                    onClick = { viewModel.openFuelUp() },
-                    tint = MaterialTheme.colorScheme.primary,
-                    iconSize = 26.dp,
-                )
-            }
             GlassIconButton(Icons.Rounded.Settings, contentDescription = "Settings", onClick = viewModel::openSettings)
         },
-        bottomBar = { haze ->
-            GlassTabBar(
+        bottomBar = {
+            // The tab's main action, as a Material floating action button above the navigation bar.
+            // It shows its label at the top of the list and shrinks to the icon once you scroll.
+            val fab: Pair<String, () -> Unit>? = when (tab) {
+                Tab.Drives -> "Add trip" to { viewModel.openManualTrip() }
+                Tab.Fuel -> "Add fill-up" to { viewModel.openFuelUp() }
+                Tab.Garage -> null
+            }
+            if (fab != null) {
+                ExtendedFloatingActionButton(
+                    text = { Text(fab.first) },
+                    icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+                    onClick = fab.second,
+                    expanded = !scrolled,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .navigationBarsPadding()
+                        .padding(end = 16.dp, bottom = TabBarSpace + 16.dp),
+                )
+            }
+            AppNavigationBar(
                 items = items,
                 selected = tab.ordinal,
                 onSelect = { onTab(Tab.entries[it]) },
-                hazeState = haze,
-                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
         },
     ) { padding ->

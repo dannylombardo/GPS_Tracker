@@ -72,7 +72,6 @@ dependencies {
     implementation(libs.play.services.location)
     implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.osmdroid)
-    implementation(libs.haze)
 
     testImplementation(libs.junit)
     // The real org.json, since Android's copy is only stubs in plain unit tests.

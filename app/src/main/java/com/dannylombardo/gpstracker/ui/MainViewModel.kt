@@ -263,6 +263,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _themeMode = MutableStateFlow(AppearancePrefs.themeMode(application))
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 
+    private val _wallpaperColors = MutableStateFlow(AppearancePrefs.wallpaperColors(application))
+    val wallpaperColors: StateFlow<Boolean> = _wallpaperColors.asStateFlow()
+
     private val _stationSpotting = MutableStateFlow(TrackingPrefs.isStationSpottingEnabled(application))
     val stationSpotting: StateFlow<Boolean> = _stationSpotting.asStateFlow()
 
@@ -583,6 +586,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setThemeMode(mode: ThemeMode) {
         AppearancePrefs.setThemeMode(app, mode)
         _themeMode.value = mode
+    }
+
+    fun setWallpaperColors(on: Boolean) {
+        AppearancePrefs.setWallpaperColors(app, on)
+        _wallpaperColors.value = on
     }
 
     fun setStationSpotting(enabled: Boolean) {

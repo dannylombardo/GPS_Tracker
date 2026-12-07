@@ -34,6 +34,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,8 +63,8 @@ import com.dannylombardo.gpstracker.ui.theme.tabular
 import java.util.Calendar
 
 /**
- * The fill-up form as an iOS-style sheet that slides up over the page: Cancel on the left,
- * Save on the right, the fields in grouped rows, and Delete at the bottom for one already
+ * The fill-up form as a Material sheet that slides up over the page: Cancel on the left,
+ * Save on the right, the fields as outlined text fields, and Delete at the bottom for one already
  * logged. Drawn in the page rather than a dialog window so it gets the real system bar
  * and keyboard insets. Shown while [draft] isn't null.
  */
@@ -143,14 +144,14 @@ private fun FuelUpForm(
 
     fun pickDateTime() = showDateTimePicker(context, time) { time = it }
 
-    val sheetShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
+    val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     Column(
         Modifier
             .fillMaxWidth()
             .fillMaxHeight()
-            .shadow(24.dp, sheetShape)
+            .shadow(8.dp, sheetShape)
             .clip(sheetShape)
-            .background(MaterialTheme.apple.groupedBackground)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
             // Swallows taps so they don't fall through to the scrim and close the sheet.
             .pointerInput(Unit) { detectTapGestures { } }
             .imePadding(),
@@ -158,12 +159,12 @@ private fun FuelUpForm(
         // The grabber and the bar: Cancel, title, Save.
         Box(
             Modifier
-                .padding(top = 8.dp)
-                .size(width = 36.dp, height = 5.dp)
-                .background(MaterialTheme.apple.tertiaryLabel.copy(alpha = 0.6f), CircleShape)
+                .padding(top = 12.dp)
+                .size(width = 32.dp, height = 4.dp)
+                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), CircleShape)
                 .align(Alignment.CenterHorizontally),
         )
-        Box(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 8.dp)) {
+        Box(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 12.dp)) {
             SheetTextButton("Cancel", onClick = onDismiss, modifier = Modifier.align(Alignment.CenterStart))
             Text(
                 if (isNew) "Add Fill-up" else "Fill-up",
@@ -191,9 +192,9 @@ private fun FuelUpForm(
             if (cars.size > 1) {
                 Column {
                     Text(
-                        "CAR",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        "Car",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
                     )
                     CarChoiceChips(cars, selectedId = carId, onSelect = { carId = it })
@@ -205,9 +206,7 @@ private fun FuelUpForm(
                 footer = if (canSave) "Total ${formatMoney(litres!! * price!!)}" else null,
             ) {
                 NumberRow("Litres", litresText, onChange = { litresText = it }, placeholder = "0.0", unit = "L")
-                RowDivider(inset = 16.dp)
                 NumberRow("Price per litre", priceText, onChange = { priceText = it }, placeholder = "0.000", unit = "/L")
-                RowDivider(inset = 16.dp)
                 GroupedRow(
                     "Filled the tank right up",
                     subtitle = "Turn off for a part fill",
@@ -217,7 +216,6 @@ private fun FuelUpForm(
 
             GroupedSection(header = "Details") {
                 TextRow("Station", station, onChange = { station = it }, placeholder = "Optional")
-                RowDivider(inset = 16.dp)
                 GroupedRow(
                     "Date",
                     value = "${formatDate(time)}, ${formatTime(time)}",
@@ -264,7 +262,7 @@ internal fun showDateTimePicker(context: Context, time: Long, onPick: (Long) -> 
     ).apply { datePicker.maxDate = System.currentTimeMillis() }.show()
 }
 
-/** A word-only bar button on the sheet, like iOS's Cancel and Save. */
+/** A sheet's bar action: Save is a filled button, Cancel and Back are text buttons. */
 @Composable
 internal fun SheetTextButton(
     text: String,
@@ -273,15 +271,11 @@ internal fun SheetTextButton(
     enabled: Boolean = true,
     bold: Boolean = false,
 ) {
-    Text(
-        text,
-        style = if (bold) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else 0.35f),
-        modifier = modifier
-            .clip(CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-    )
+    if (bold) {
+        androidx.compose.material3.Button(onClick = onClick, enabled = enabled, modifier = modifier) { Text(text) }
+    } else {
+        androidx.compose.material3.TextButton(onClick = onClick, enabled = enabled, modifier = modifier) { Text(text) }
+    }
 }
 
 /** A grouped row with its label on the left and a right-aligned number field. */
@@ -304,38 +298,17 @@ private fun FieldRow(
     keyboard: KeyboardType,
     unit: String?,
 ) {
-    val textStyle = MaterialTheme.typography.bodyLarge.tabular().copy(
-        color = MaterialTheme.colorScheme.onSurface,
-        textAlign = TextAlign.End,
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label) },
+        placeholder = { Text(placeholder) },
+        suffix = unit?.let { { Text(it) } },
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyLarge.tabular(),
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
     )
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(end = 12.dp))
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-            if (value.isEmpty()) {
-                Text(placeholder, style = textStyle.copy(color = MaterialTheme.apple.tertiaryLabel))
-            }
-            BasicTextField(
-                value = value,
-                onValueChange = onChange,
-                singleLine = true,
-                textStyle = textStyle,
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                keyboardOptions = KeyboardOptions(keyboardType = keyboard),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        if (unit != null) {
-            Text(
-                unit,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp),
-            )
-        }
-    }
 }
 
 /** What this fill-up tells you, above the form when you open one you've already logged. */

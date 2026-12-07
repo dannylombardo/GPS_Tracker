@@ -104,33 +104,22 @@ internal fun CarFilterRow(
     }
 }
 
-/** A capsule chip: solid accent when picked, glass when not. */
+/** A Material filter chip: filled with the accent when picked, outlined when not. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun Capsule(text: String, selected: Boolean, onClick: () -> Unit, icon: ImageVector? = null) {
-    val background by animateColorAsState(if (selected) MaterialTheme.colorScheme.primary else glassFill(), label = "chip")
-    val content = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
-    Row(
-        Modifier
-            .height(36.dp)
-            .clip(CircleShape)
-            .background(background)
-            .border(if (selected) BorderStroke(0.dp, Color.Transparent) else glassEdge(), CircleShape)
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) {
-            Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-        }
-        Text(
-            text,
-            style = if (selected) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
-            color = content,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+    androidx.compose.material3.FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        leadingIcon = icon?.let { { Icon(it, contentDescription = null, modifier = Modifier.size(18.dp)) } },
+        shape = CircleShape,
+        colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        ),
+    )
 }
 
 /** A row of chips to pick one car, e.g. which car a fill-up or drive belongs to. */
@@ -309,7 +298,7 @@ private fun CarCard(
                 IconBadge(
                     Icons.Rounded.DirectionsCar,
                     container = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.apple.fill,
-                    content = if (isActive) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                    content = if (isActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {

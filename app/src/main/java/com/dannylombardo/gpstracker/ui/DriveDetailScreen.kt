@@ -631,7 +631,7 @@ private fun DashReadout(label: String, value: String, color: Color, dot: Boolean
             }
             Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = color.copy(alpha = 0.7f))
         }
-        Text(value, style = MaterialTheme.typography.titleLarge.tabular().copy(fontStyle = FontStyle.Italic), color = color)
+        Text(value, style = MaterialTheme.typography.titleLarge.tabular(), color = color)
     }
 }
 
