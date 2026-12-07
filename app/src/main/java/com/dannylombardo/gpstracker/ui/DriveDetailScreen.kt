@@ -25,10 +25,8 @@ import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Fullscreen
-import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.PauseCircleOutline
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Card
@@ -64,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dannylombardo.gpstracker.data.Car
 import com.dannylombardo.gpstracker.data.DriveBin
+import com.dannylombardo.gpstracker.data.Driver
 import com.dannylombardo.gpstracker.data.RoutePoint
 import com.dannylombardo.gpstracker.data.RouteProfile
 import com.dannylombardo.gpstracker.data.SpeedBand
@@ -239,7 +238,7 @@ internal fun DriveDetailScreen(tripId: Long, viewModel: MainViewModel, onBack: (
                         )
                     }
                     DriverCard(trip, onAnswer = { viewModel.setDriver(trip.id, it) })
-                    if (cars.size > 1) {
+                    if (cars.size > 1 && trip.countsForCar) {
                         CarCard(cars, trip.carId, onPick = { viewModel.setTripCar(trip.id, it) })
                     }
                     if (fuelUps.isNotEmpty()) {
@@ -671,25 +670,21 @@ private fun SpeedCard(profile: RouteProfile, selectedTime: Long?, onSelect: (Lon
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DriverCard(trip: Trip, onAnswer: (Boolean) -> Unit) {
+private fun DriverCard(trip: Trip, onAnswer: (Driver) -> Unit) {
     GlassCard {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Who was driving?", style = MaterialTheme.typography.titleMedium)
             SegmentedControl(
-                options = listOf("Me", "Someone else"),
-                selected = when (trip.isMine) {
-                    true -> 0
-                    false -> 1
-                    null -> null
-                },
-                onSelect = { onAnswer(it == 0) },
-                icons = listOf(Icons.Rounded.Person, Icons.Rounded.Group),
+                options = Driver.entries.map { it.label },
+                selected = trip.driver?.ordinal,
+                onSelect = { onAnswer(Driver.entries[it]) },
             )
             Text(
-                when (trip.isMine) {
+                when (trip.driver) {
                     null -> "Not answered yet, so it counts as yours for now."
-                    true -> "Counts towards your weekly totals and the car's fuel economy."
-                    false -> "Left out of your weekly totals, but its km still count towards the car's fuel economy."
+                    Driver.ME -> "Counts towards your weekly totals and the car's fuel economy."
+                    Driver.SOMEONE_ELSE -> "Left out of your weekly totals, but its km still count towards the car's fuel economy."
+                    Driver.NOT_MY_CAR -> "Wasn't in your car, so it counts towards nothing: not your totals, not fuel economy."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

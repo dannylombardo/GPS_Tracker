@@ -34,7 +34,7 @@ object Maintenance {
      * Drives in [carId] since [since], whoever drove: the car wears the same either way.
      */
     fun kmSince(trips: List<Trip>, carId: Long, since: Long): Double =
-        trips.filter { it.carId == carId && it.endTime != null && it.startTime >= since && it.deletedAt == null }
+        trips.filter { it.carId == carId && it.endTime != null && it.startTime >= since && it.deletedAt == null && it.countsForCar }
             .sumOf { it.distanceMeters } / 1000
 
     fun status(item: MaintenanceItem, trips: List<Trip>, now: Long, zone: ZoneId): Status {

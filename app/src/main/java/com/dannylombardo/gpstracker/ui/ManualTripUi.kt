@@ -37,10 +37,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cancel
-import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SwapVert
@@ -73,6 +71,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.dannylombardo.gpstracker.data.Car
+import com.dannylombardo.gpstracker.data.Driver
 import com.dannylombardo.gpstracker.data.Trip
 import com.dannylombardo.gpstracker.garage.PlaceKind
 import com.dannylombardo.gpstracker.trips.ManualTrips
@@ -152,7 +151,7 @@ private fun ManualTripForm(
     var roundTrip by remember(draft) { mutableStateOf(draft.isRoundTrip) }
     var time by remember(draft) { mutableLongStateOf(draft.startTime) }
     var carId by remember(draft) { mutableStateOf(draft.carId) }
-    var isMine by remember(draft) { mutableStateOf(draft.isMine == true) }
+    var driver by remember(draft) { mutableStateOf(draft.driver ?: Driver.SOMEONE_ELSE) }
     var lookup by remember(draft) {
         mutableStateOf<Lookup>(ManualTrips.routeOf(draft)?.let { Lookup.Found(it) } ?: Lookup.Idle)
     }
@@ -198,7 +197,7 @@ private fun ManualTripForm(
                 distanceMeters = distance,
                 route = route,
                 roundTrip = roundTrip,
-                isMine = isMine,
+                driver = driver,
                 carId = carId,
             ),
         )
@@ -393,21 +392,23 @@ private fun ManualTripForm(
                         modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
                     )
                     SegmentedControl(
-                        options = listOf("Me", "Someone else"),
-                        selected = if (isMine) 0 else 1,
-                        onSelect = { isMine = it == 0 },
-                        icons = listOf(Icons.Rounded.Person, Icons.Rounded.Group),
+                        options = Driver.entries.map { it.label },
+                        selected = driver.ordinal,
+                        onSelect = { driver = Driver.entries[it] },
                     )
                     Text(
-                        if (isMine) "Counts towards your weekly totals and the car's fuel economy."
-                        else "Left out of your own totals, but its km still count towards the car's fuel economy.",
+                        when (driver) {
+                            Driver.ME -> "Counts towards your weekly totals and the car's fuel economy."
+                            Driver.SOMEONE_ELSE -> "Left out of your weekly totals, but its km still count towards the car's fuel economy."
+                            Driver.NOT_MY_CAR -> "Wasn't in your car, so it counts towards nothing: not your totals, not fuel economy."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
                     )
                 }
 
-                if (cars.size > 1) {
+                if (cars.size > 1 && driver != Driver.NOT_MY_CAR) {
                     Column {
                         Text(
                             "CAR",

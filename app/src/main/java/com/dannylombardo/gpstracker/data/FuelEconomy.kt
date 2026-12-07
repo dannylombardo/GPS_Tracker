@@ -6,7 +6,8 @@ package com.dannylombardo.gpstracker.data
  * in between) are what the drives in between used.
  *
  * Every drive in the car goes into the distance, whoever was driving, because
- * someone else's kilometres burn the same tank. Binned drives are left out. A drive
+ * someone else's kilometres burn the same tank. Binned drives and drives that
+ * weren't in your car at all are left out. A drive
  * belongs to the stretch in which it started.
  */
 object FuelEconomy {
@@ -92,7 +93,7 @@ object FuelEconomy {
     fun summarise(fuelUps: List<FuelUp>, trips: List<Trip>): Summary {
         val sorted = fuelUps.sortedWith(compareBy({ it.time }, { it.id }))
         // Whoever drove, the car used the fuel: count everyone's drives, not just yours.
-        val driven = trips.filter { it.endTime != null && it.deletedAt == null }
+        val driven = trips.filter { it.endTime != null && it.deletedAt == null && it.countsForCar }
 
         fun distanceBetween(from: Long, until: Long) =
             driven.filter { it.startTime >= from && it.startTime < until }.sumOf { it.distanceMeters }

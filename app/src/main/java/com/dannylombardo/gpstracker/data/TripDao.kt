@@ -23,8 +23,8 @@ interface TripDao {
     @Query("UPDATE trips SET endTime = :endTime, distanceMeters = :distanceMeters, topSpeedMetersPerSecond = :topSpeed WHERE id = :tripId")
     suspend fun finishTrip(tripId: Long, endTime: Long, distanceMeters: Double, topSpeed: Double?)
 
-    @Query("UPDATE trips SET isMine = :isMine WHERE id = :tripId")
-    suspend fun setDriver(tripId: Long, isMine: Boolean)
+    @Query("UPDATE trips SET isMine = :isMine, notMyCar = :notMyCar WHERE id = :tripId")
+    suspend fun setDriver(tripId: Long, isMine: Boolean, notMyCar: Boolean)
 
     @Query("UPDATE trips SET carId = :carId WHERE id = :tripId")
     suspend fun setCar(tripId: Long, carId: Long)

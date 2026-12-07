@@ -7,6 +7,7 @@ import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import com.dannylombardo.gpstracker.data.Car
+import com.dannylombardo.gpstracker.data.Driver
 import com.dannylombardo.gpstracker.data.FuelUp
 import com.dannylombardo.gpstracker.data.Trip
 import kotlinx.coroutines.Dispatchers
@@ -144,7 +145,7 @@ object PdfReport {
                         clock.format(at(it.startTime)),
                         clock.format(at(it.endTime!!)),
                         it.carId?.let(names::get) ?: "",
-                        if (it.countsAsMine) "Me" else "Someone else",
+                        (it.driver ?: Driver.ME).label,
                         f(it.distanceMeters / 1000),
                         f((it.endTime - it.startTime) / 60_000.0, 0),
                     )

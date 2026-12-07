@@ -69,7 +69,7 @@ data class WeeklySummary(
                 drivingMillis = mine.sumOf { (it.endTime ?: it.startTime) - it.startTime },
                 topSpeedMetersPerSecond = mine.mapNotNull { it.topSpeedMetersPerSecond }.maxOrNull(),
                 dailyDistanceMeters = daily,
-                otherDriverCount = inWeek.count { it.isMine == false },
+                otherDriverCount = inWeek.count { it.driver == Driver.SOMEONE_ELSE },
                 unansweredCount = inWeek.count { it.isMine == null },
                 fuelUps = fuelUps.filter { it.time in from until until }.sortedByDescending { it.time },
             )

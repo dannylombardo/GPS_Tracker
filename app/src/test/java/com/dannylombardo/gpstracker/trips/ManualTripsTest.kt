@@ -1,5 +1,6 @@
 package com.dannylombardo.gpstracker.trips
 
+import com.dannylombardo.gpstracker.data.Driver
 import com.dannylombardo.gpstracker.data.Trip
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -14,7 +15,7 @@ class ManualTripsTest {
     private val route = PlannedRoute(distanceMeters = 20_000.0, durationMillis = 20 * 60_000L, geometry = "_p~iF~ps|U_ulLnnqC")
 
     private fun form(distance: Double = 20_000.0, roundTrip: Boolean = false, route: PlannedRoute? = this.route) =
-        ManualTrips.Form(home, costco, startTime = 1_000_000L, distanceMeters = distance, route = route, roundTrip = roundTrip, isMine = false, carId = 2)
+        ManualTrips.Form(home, costco, startTime = 1_000_000L, distanceMeters = distance, route = route, roundTrip = roundTrip, driver = Driver.SOMEONE_ELSE, carId = 2)
 
     @Test
     fun buildsATripAtTheRoutesPace() {
@@ -70,10 +71,22 @@ class ManualTripsTest {
 
     @Test
     fun aTripWithoutPlacesStillSaves() {
-        val trip = ManualTrips.toTrip(ManualTrips.Form(null, null, 0L, 5_000.0, null, false, true, null), existing = Trip(id = 3, startTime = 0, carId = 1))
+        val trip = ManualTrips.toTrip(ManualTrips.Form(null, null, 0L, 5_000.0, null, false, Driver.ME, null), existing = Trip(id = 3, startTime = 0, carId = 1))
         assertEquals(1L, trip.carId)
         assertNull(trip.plannedRoute)
         assertEquals(Pair(null, null), ManualTrips.endpoints(trip))
         assertNull(ManualTrips.routeOf(trip))
+    }
+
+    @Test
+    fun notMyCarCountsTowardsNothing() {
+        val trip = ManualTrips.toTrip(form().copy(driver = Driver.NOT_MY_CAR))
+        assertEquals(Driver.NOT_MY_CAR, trip.driver)
+        assertFalse(trip.countsAsMine)
+        assertFalse(trip.countsForCar)
+        // Switching back to a driver in your car clears it.
+        val mine = trip.withDriver(Driver.ME)
+        assertTrue(mine.countsAsMine && mine.countsForCar)
+        assertEquals(Driver.ME, mine.driver)
     }
 }

@@ -45,7 +45,7 @@ data class DailySummary(
                 driveCount = mine.size,
                 drivingMillis = mine.sumOf { (it.endTime ?: it.startTime) - it.startTime },
                 topSpeedMetersPerSecond = mine.mapNotNull { it.topSpeedMetersPerSecond }.maxOrNull(),
-                otherDriverCount = onDay.count { it.isMine == false },
+                otherDriverCount = onDay.count { it.driver == Driver.SOMEONE_ELSE },
                 fuelUps = fuelUps.filter { it.time in from until until }.sortedBy { it.time },
             )
         }

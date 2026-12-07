@@ -84,6 +84,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.rememberScrollState
 import com.dannylombardo.gpstracker.data.Car
+import com.dannylombardo.gpstracker.data.Driver
 import com.dannylombardo.gpstracker.tracking.Permissions
 import com.dannylombardo.gpstracker.data.Trip
 import com.dannylombardo.gpstracker.data.WeeklySummary
@@ -410,10 +411,11 @@ internal fun DriveRow(trip: Trip, carName: String?, viewModel: MainViewModel, on
                     overflow = TextOverflow.Ellipsis,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    when (trip.isMine) {
+                    when (val driver = trip.driver) {
                         null -> Pill("Who drove?", MaterialTheme.apple.orange.copy(alpha = 0.16f), MaterialTheme.apple.orange)
-                        false -> Pill("Someone else", MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurfaceVariant)
-                        true -> Unit
+                        Driver.SOMEONE_ELSE, Driver.NOT_MY_CAR ->
+                            Pill(driver.label, MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurfaceVariant)
+                        Driver.ME -> Unit
                     }
                     if (trip.isManual) {
                         Pill("Added by hand", MaterialTheme.apple.blue.copy(alpha = 0.14f), MaterialTheme.apple.blue)

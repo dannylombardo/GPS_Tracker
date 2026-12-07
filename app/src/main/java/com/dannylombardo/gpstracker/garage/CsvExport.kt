@@ -1,6 +1,7 @@
 package com.dannylombardo.gpstracker.garage
 
 import com.dannylombardo.gpstracker.data.Car
+import com.dannylombardo.gpstracker.data.Driver
 import com.dannylombardo.gpstracker.data.FuelEconomy
 import com.dannylombardo.gpstracker.data.FuelUp
 import com.dannylombardo.gpstracker.data.Trip
@@ -42,7 +43,7 @@ object CsvExport {
                 time.format(start),
                 time.format(end),
                 t.carId?.let { names[it] },
-                if (t.countsAsMine) "Me" else "Someone else",
+                (t.driver ?: Driver.ME).label,
                 num(t.distanceMeters / 1000, 2),
                 num((t.endTime - t.startTime) / 60_000.0, 1),
                 num(t.averageSpeedMetersPerSecond?.times(3.6)),
