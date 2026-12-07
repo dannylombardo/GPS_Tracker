@@ -101,7 +101,7 @@ def tour(suffix):
         shot(f"03b-drive-scrolled-{suffix}")
         back()
     launch()
-    if tap("See all drives"):
+    if tap("See all"):
         shot(f"03c-all-drives-{suffix}")
         back()
     launch()

@@ -192,7 +192,7 @@ internal fun DrivesScreen(viewModel: MainViewModel, listState: LazyListState, pa
 
         val today = LocalDate.now()
         val todayTrips = trips.filter { localDateOf(it.startTime) == today }
-        item(key = "today") { SectionTitle("Today", action = "See All", onAction = viewModel::openHistory) }
+        item(key = "today") { SectionTitle("Today", action = "See all", onAction = viewModel::openHistory) }
         if (todayTrips.isEmpty()) {
             item(key = "today-empty") { EmptyToday(hasOlderDrives = trips.isNotEmpty()) }
         } else {
