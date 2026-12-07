@@ -33,9 +33,10 @@ def shot(name):
 
 
 def find(text):
+    """The last on-screen node showing [text]; floating buttons come last in the tree."""
     adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", check=False)
     xml = adb("shell", "cat", "/sdcard/ui.xml", check=False)
-    for m in re.finditer(r'<node [^>]*>', xml):
+    for m in reversed(list(re.finditer(r'<node [^>]*>', xml))):
         node = m.group(0)
         if f'text="{text}"' in node or f'content-desc="{text}"' in node:
             b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
@@ -90,26 +91,31 @@ def tour(suffix):
     shot(f"01-drives-{suffix}")
     swipe_up()
     shot(f"02-drives-scrolled-{suffix}")
-    if tap("See all drives"):
-        shot(f"03-all-drives-{suffix}")
-        # Open a drive from the list: its row shows a time like "7:48 AM" or "19:02".
-        pos = find_regex(r"^\d{1,2}:\d{2}", min_y=500)
-        if pos:
-            adb("shell", "input", "tap", str(pos[0]), str(pos[1]))
-            time.sleep(6)  # map tiles
-            shot(f"03b-drive-{suffix}")
-            swipe_up()
-            shot(f"03c-drive-scrolled-{suffix}")
-            back()
+    # Open one of today's drives: its row shows a time like "7:48 AM".
+    pos = find_regex(r"^\d{1,2}:\d{2}", min_y=400)
+    if pos:
+        adb("shell", "input", "tap", str(pos[0]), str(pos[1]))
+        time.sleep(7)  # map tiles
+        shot(f"03-drive-{suffix}")
+        swipe_up()
+        shot(f"03b-drive-scrolled-{suffix}")
         back()
-    adb("shell", "input", "swipe", "540", "700", "540", "1900", "300")
+    launch()
+    if tap("See all drives"):
+        shot(f"03c-all-drives-{suffix}")
+        back()
+    launch()
     tap("Fuel")
     shot(f"04-fuel-{suffix}")
-    tap("Add fill-up")
-    shot(f"05-add-fill-up-{suffix}")
-    back()
+    if tap("Add fill-up"):
+        time.sleep(1.5)
+        shot(f"05-add-fill-up-{suffix}")
+        if find("Cancel"):
+            tap("Cancel")
+    launch()
     tap("Garage")
     shot(f"06-garage-{suffix}")
+    launch()
     tap("Settings")
     shot(f"07-settings-{suffix}")
     back()
