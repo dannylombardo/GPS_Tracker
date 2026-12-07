@@ -130,7 +130,7 @@ internal fun FuelPlannerScreen(vm: GarageViewModel, onBack: () -> Unit) {
                         FuelGaugeBar(r.tankShare)
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "About ${String.format(Locale.getDefault(), "%.0f", r.litresLeft)} L left at ${formatConsumption(g.economy.averageLitresPer100Km!!)}. An estimate from your km since the last full tank.",
+                            "About ${String.format(Locale.getDefault(), "%.0f", r.litresLeft)} L left at ${formatConsumption(g.economy.averageLitresPer100Km!!)}. An estimate from the car's km since the last full tank.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

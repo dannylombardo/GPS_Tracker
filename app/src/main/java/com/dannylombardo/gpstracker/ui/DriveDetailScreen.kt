@@ -688,8 +688,8 @@ private fun DriverCard(trip: Trip, onAnswer: (Boolean) -> Unit) {
             Text(
                 when (trip.isMine) {
                     null -> "Not answered yet, so it counts as yours for now."
-                    true -> "Counts towards your weekly totals and fuel economy."
-                    false -> "Left out of your weekly totals and fuel economy, but kept here."
+                    true -> "Counts towards your weekly totals and the car's fuel economy."
+                    false -> "Left out of your weekly totals, but its km still count towards the car's fuel economy."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
