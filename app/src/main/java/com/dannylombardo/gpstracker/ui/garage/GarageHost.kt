@@ -78,7 +78,7 @@ fun GarageOverlay(vm: GarageViewModel, onOpenTrip: (Long) -> Unit) {
     }
 }
 
-/** A garage page: frosted bar with a back button, a large title, and a list. */
+/** A garage page: top app bar with a back button, a large title, and a list. */
 @Composable
 internal fun GarageList(
     title: String,

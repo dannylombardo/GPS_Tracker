@@ -129,7 +129,7 @@ internal fun GarageScreen(vm: GarageViewModel, listState: LazyListState, padding
         }
 
         item(key = "upkeep-title") {
-            SectionTitle("Upkeep", action = "See All", onAction = { vm.open(GaragePage.Maintenance) })
+            SectionTitle("Upkeep", action = "See all", onAction = { vm.open(GaragePage.Maintenance) })
         }
         item(key = "upkeep") {
             MaintenancePreview(garage?.maintenance.orEmpty(), onClick = { vm.open(GaragePage.Maintenance) })

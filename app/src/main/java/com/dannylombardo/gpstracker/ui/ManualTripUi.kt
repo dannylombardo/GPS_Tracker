@@ -208,25 +208,25 @@ private fun ManualTripForm(
         if (searching != null) searching = null else viewModel.closeManualTrip()
     }
 
-    val sheetShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
+    val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     Column(
         Modifier
             .fillMaxWidth()
             .fillMaxHeight()
-            .shadow(24.dp, sheetShape)
+            .shadow(8.dp, sheetShape)
             .clip(sheetShape)
-            .background(MaterialTheme.apple.groupedBackground)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .pointerInput(Unit) { detectTapGestures { } }
             .imePadding(),
     ) {
         Box(
             Modifier
-                .padding(top = 8.dp)
-                .size(width = 36.dp, height = 5.dp)
-                .background(MaterialTheme.apple.tertiaryLabel.copy(alpha = 0.6f), CircleShape)
+                .padding(top = 12.dp)
+                .size(width = 32.dp, height = 4.dp)
+                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), CircleShape)
                 .align(Alignment.CenterHorizontally),
         )
-        Box(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 8.dp)) {
+        Box(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 12.dp)) {
             if (searching != null) {
                 SheetTextButton("Back", onClick = { searching = null }, modifier = Modifier.align(Alignment.CenterStart))
             } else {
@@ -507,7 +507,7 @@ private fun RouteCard(lookup: Lookup, from: Place?, to: Place?, roundTrip: Boole
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(
                                 kmNumber(meters),
-                                style = MaterialTheme.typography.displaySmall.tabular().copy(fontStyle = FontStyle.Italic),
+                                style = MaterialTheme.typography.displaySmall.tabular(),
                                 color = onHero,
                             )
                             Text(
@@ -575,10 +575,10 @@ private fun PlaceSearchPane(
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(44.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.apple.fill)
-                .padding(horizontal = 12.dp),
+                .height(56.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Icons.Rounded.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))

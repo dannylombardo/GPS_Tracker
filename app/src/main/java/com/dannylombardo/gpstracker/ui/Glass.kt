@@ -1,15 +1,10 @@
 package com.dannylombardo.gpstracker.ui
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -21,32 +16,47 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -54,89 +64,41 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Canvas
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.ImageShader
-import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
-import com.dannylombardo.gpstracker.ui.theme.LocalDarkTheme
 import com.dannylombardo.gpstracker.ui.theme.apple
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.haze
-import dev.chrisbanes.haze.hazeChild
 
 /*
- * The "liquid glass" kit. Bars and the tab bar are real frosted glass: they blur whatever
- * scrolls under them (Android 12 and up; older phones get a near-solid tint instead).
- * Cards are translucent with a bright top edge, over a softly tinted page background, so
- * they read as glass panes without the cost of blurring every row of a list.
+ * The app's building blocks, in plain Material 3: top app bars, a navigation bar, filled
+ * cards on tonal surfaces, Material buttons, switches and segmented buttons. The names
+ * still say "glass" from the earlier look so the screens didn't all need renaming.
  */
 
 /** Height of a page's top bar, below the status bar. */
-internal val TopBarHeight = 56.dp
+internal val TopBarHeight = 64.dp
 
-/** Space the floating tab bar takes at the bottom, above the navigation bar. */
-internal val TabBarSpace = 96.dp
+/** Space the navigation bar takes at the bottom, above the system navigation bar. */
+internal val TabBarSpace = 80.dp
 
-/** The frosted material behind bars: a strong blur with a light wash of the card colour. */
+/** True inside a top app bar, where icon and text buttons draw flat, as Material bars do. */
+private val LocalInTopBar = compositionLocalOf { false }
+
+/** The fill of a card: Material's tonal surface container. */
 @Composable
-internal fun glassBarStyle(): HazeStyle {
-    val apple = MaterialTheme.apple
-    val dark = LocalDarkTheme.current
-    return HazeStyle(
-        backgroundColor = apple.groupedBackground,
-        tints = listOf(HazeTint(apple.card.copy(alpha = if (dark) 0.55f else 0.62f))),
-        blurRadius = 28.dp,
-        noiseFactor = 0f,
-        fallbackTint = HazeTint(apple.card.copy(alpha = 0.95f)),
-    )
-}
+internal fun glassFill(): Color = MaterialTheme.colorScheme.surfaceContainer
 
-/** The fill of a translucent glass card. */
+/** Kept for callers that outline a surface; Material cards rely on tone, so this is a faint outline. */
 @Composable
-internal fun glassFill(): Color {
-    val dark = LocalDarkTheme.current
-    return MaterialTheme.apple.card.copy(alpha = if (dark) 0.78f else 0.82f)
-}
+internal fun glassEdge(strong: Boolean = false): BorderStroke =
+    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (strong) 0.8f else 0.5f))
 
-/** The light catching a pane of glass: bright along the top edge, fading out down the sides. */
-@Composable
-internal fun glassEdge(strong: Boolean = false): BorderStroke {
-    val dark = LocalDarkTheme.current
-    val top = when {
-        dark -> if (strong) 0.30f else 0.16f
-        else -> if (strong) 1f else 0.9f
-    }
-    val bottom = if (dark) 0.04f else 0.35f
-    return BorderStroke(
-        0.8.dp,
-        Brush.verticalGradient(listOf(Color.White.copy(alpha = top), Color.White.copy(alpha = bottom))),
-    )
-}
-
-/** A translucent glass card. Clickable when [onClick] is given, with a gentle press-in. */
+/** A filled Material card. Clickable when [onClick] is given, with a ripple. */
 @Composable
 internal fun GlassCard(
     modifier: Modifier = Modifier,
@@ -145,29 +107,18 @@ internal fun GlassCard(
     contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.98f else 1f, spring(stiffness = 600f), label = "press")
     Column(
         modifier
             .fillMaxWidth()
-            .scale(scale)
             .clip(shape)
             .background(glassFill())
-            .border(glassEdge(), shape)
-            .then(
-                if (onClick != null) {
-                    Modifier.clickable(interactionSource = interaction, indication = ripple(), onClick = onClick)
-                } else {
-                    Modifier
-                },
-            )
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(contentPadding),
         content = content,
     )
 }
 
-/** A bold coloured card with a glassy sheen, for each screen's headline numbers. */
+/** A bold coloured card for each screen's headline numbers. */
 @Composable
 internal fun HeroCard(
     colors: List<Color>,
@@ -179,51 +130,15 @@ internal fun HeroCard(
     Box(
         modifier
             .fillMaxWidth()
-            .shadow(18.dp, shape, ambientColor = colors.last(), spotColor = colors.last())
             .clip(shape)
-            .background(Brush.linearGradient(colors))
-            .drawBehind {
-                // A soft highlight in the top corner, like light on curved glass.
-                drawCircle(
-                    Brush.radialGradient(
-                        listOf(Color.White.copy(alpha = 0.30f), Color.Transparent),
-                        center = Offset(size.width * 0.15f, 0f),
-                        radius = size.width * 0.8f,
-                    ),
-                    radius = size.width * 0.8f,
-                    center = Offset(size.width * 0.15f, 0f),
-                )
-                // Twin racing stripes running across the card.
-                val stripe = Color.White.copy(alpha = 0.10f)
-                val wide = 26.dp.toPx()
-                val thin = 9.dp.toPx()
-                val gap = 8.dp.toPx()
-                val lean = size.height * 0.35f
-                val start = size.width * 0.58f
-                fun band(x: Float, w: Float) = Path().apply {
-                    moveTo(x + lean, 0f)
-                    lineTo(x + lean + w, 0f)
-                    lineTo(x + w, size.height)
-                    lineTo(x, size.height)
-                    close()
-                }
-                drawPath(band(start, wide), stripe)
-                drawPath(band(start + wide + gap, thin), stripe)
-            }
-            .border(
-                BorderStroke(
-                    1.dp,
-                    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.45f), Color.White.copy(alpha = 0.06f))),
-                ),
-                shape,
-            ),
+            .background(Brush.linearGradient(colors)),
     ) {
         if (watermark != null) {
             // A big faint symbol tucked into the corner, for a bit of character.
             Icon(
                 watermark,
                 contentDescription = null,
-                tint = Color.White.copy(alpha = 0.09f),
+                tint = Color.White.copy(alpha = 0.08f),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .offset(x = 36.dp, y = 36.dp)
@@ -234,52 +149,10 @@ internal fun HeroCard(
     }
 }
 
-/** The page background: iOS grouped grey (black in dark mode) with a faint wash of colour at the top for the glass to pick up. */
+/** The page background: Material's surface colour. */
 @Composable
 internal fun AppBackground(modifier: Modifier = Modifier) {
-    val apple = MaterialTheme.apple
-    val dark = LocalDarkTheme.current
-    val blue = apple.racing.copy(alpha = if (dark) 0.20f else 0.10f)
-    val teal = apple.amber.copy(alpha = if (dark) 0.12f else 0.10f)
-    val indigo = apple.indigo.copy(alpha = if (dark) 0.12f else 0.06f)
-    // Carbon-fibre weave: a tiny tile drawn once and repeated across the page.
-    val weave = remember(dark) { carbonBrush(dark) }
-    Box(
-        modifier
-            .fillMaxSize()
-            .background(apple.groupedBackground)
-            .drawBehind {
-                drawRect(weave)
-                val r = size.width * 0.9f
-                drawCircle(Brush.radialGradient(listOf(blue, Color.Transparent), Offset(0f, 0f), r), r, Offset(0f, 0f))
-                drawCircle(
-                    Brush.radialGradient(listOf(teal, Color.Transparent), Offset(size.width, size.height * 0.12f), r),
-                    r,
-                    Offset(size.width, size.height * 0.12f),
-                )
-                drawCircle(
-                    Brush.radialGradient(listOf(indigo, Color.Transparent), Offset(size.width * 0.3f, size.height), r),
-                    r,
-                    Offset(size.width * 0.3f, size.height),
-                )
-            },
-    )
-}
-
-/** A repeating twill weave like carbon fibre: strong in dark mode, barely there in light. */
-private fun carbonBrush(dark: Boolean): ShaderBrush {
-    val cell = 6
-    val size = cell * 2
-    val bitmap = ImageBitmap(size, size)
-    val canvas = Canvas(bitmap)
-    val light = Paint().apply { color = if (dark) Color.White.copy(alpha = 0.035f) else Color.Black.copy(alpha = 0.018f) }
-    val shade = Paint().apply { color = if (dark) Color.Black.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.0f) }
-    // Two cells lit with a sheen across them, two in shadow: the over-under of a 2x2 twill.
-    canvas.drawRect(0f, 0f, cell.toFloat(), cell.toFloat(), light)
-    canvas.drawRect(cell.toFloat(), cell.toFloat(), size.toFloat(), size.toFloat(), light)
-    canvas.drawRect(cell.toFloat(), 0f, size.toFloat(), cell.toFloat(), shade)
-    canvas.drawRect(0f, cell.toFloat(), cell.toFloat(), size.toFloat(), shade)
-    return ShaderBrush(ImageShader(bitmap, TileMode.Repeated, TileMode.Repeated))
+    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface))
 }
 
 /** True once a list has scrolled past its first few pixels. */
@@ -295,11 +168,10 @@ internal fun LazyListState.largeTitleGoneState(): State<Boolean> {
 }
 
 /**
- * A page with a frosted top bar over its content. The bar is clear until the content
- * scrolls under it ([scrolled]), then frosts over. [showTitle] puts the title in the bar
- * (tab pages hide it while their large title is still on screen). [content] gets the
- * padding that keeps it clear of the bars at rest. [bottomBar] floats over the bottom,
- * frosted the same way.
+ * A page with a Material top app bar. The bar matches the page until the content scrolls
+ * under it ([scrolled]), then takes the raised tone, as Material bars do. [showTitle] puts
+ * the title in the bar (tab pages hide it while their large title is still on screen).
+ * [content] gets the padding that keeps it clear of the bars. [bottomBar] sits at the bottom.
  */
 @Composable
 internal fun PageScaffold(
@@ -310,140 +182,119 @@ internal fun PageScaffold(
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     bottomSpace: Dp = 0.dp,
-    bottomBar: (@Composable BoxScope.(HazeState) -> Unit)? = null,
+    bottomBar: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    val hazeState = remember { HazeState() }
     val status = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val padding = PaddingValues(top = status + TopBarHeight, bottom = nav + bottomSpace)
     Box(modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().haze(hazeState)) {
-            AppBackground()
-            content(padding)
-        }
-        GlassTopBar(
+        AppBackground()
+        content(padding)
+        AppTopBar(
             title = title,
             showTitle = showTitle,
-            frosted = scrolled,
-            hazeState = hazeState,
+            raised = scrolled,
             onBack = onBack,
             actions = actions,
             modifier = Modifier.align(Alignment.TopCenter),
         )
-        bottomBar?.invoke(this, hazeState)
+        bottomBar?.invoke(this)
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GlassTopBar(
+private fun AppTopBar(
     title: String,
     showTitle: Boolean,
-    frosted: Boolean,
-    hazeState: HazeState,
+    raised: Boolean,
     onBack: (() -> Unit)?,
     actions: @Composable RowScope.() -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val glass by animateFloatAsState(if (frosted) 1f else 0f, label = "bar")
+    val container by animateColorAsState(
+        if (raised) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface,
+        label = "bar",
+    )
     val titleAlpha by animateFloatAsState(if (showTitle) 1f else 0f, label = "title")
-    val style = glassBarStyle()
-    val separator = MaterialTheme.colorScheme.outlineVariant
-    Box(
-        modifier
-            .fillMaxWidth()
-            .hazeChild(hazeState, style) { alpha = glass }
-            .drawBehind {
-                drawLine(
-                    separator.copy(alpha = 0.6f * glass),
-                    Offset(0f, size.height),
-                    Offset(size.width, size.height),
-                    strokeWidth = 0.5.dp.toPx(),
+    CompositionLocalProvider(LocalInTopBar provides true) {
+        TopAppBar(
+            title = {
+                Text(
+                    title,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.alpha(titleAlpha),
                 )
-            }
-            .statusBarsPadding()
-            .height(TopBarHeight)
-            .padding(horizontal = 12.dp),
-    ) {
-        if (onBack != null) {
-            GlassIconButton(
-                Icons.Rounded.ChevronLeft,
-                contentDescription = "Back",
-                onClick = onBack,
-                modifier = Modifier.align(Alignment.CenterStart),
-                iconSize = 28.dp,
-            )
-        }
-        Text(
-            title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .align(Alignment.Center)
-                .padding(horizontal = 104.dp)
-                .alpha(titleAlpha),
-        )
-        Row(
-            Modifier.align(Alignment.CenterEnd),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            content = actions,
+            },
+            navigationIcon = {
+                if (onBack != null) {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                    }
+                }
+            },
+            actions = actions,
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = container,
+                scrolledContainerColor = container,
+                titleContentColor = MaterialTheme.colorScheme.onSurface,
+                navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+                actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
+            modifier = modifier,
         )
     }
 }
 
-/** A round glass button with an icon, for bars and over maps. */
+/**
+ * An icon button. In a top bar it's a standard flat Material icon button; elsewhere (over
+ * maps and cards) it sits on a small raised tonal circle so it stays readable.
+ */
 @Composable
 internal fun GlassIconButton(
     icon: ImageVector,
     contentDescription: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    tint: Color = MaterialTheme.colorScheme.onSurface,
+    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     size: Dp = 40.dp,
-    iconSize: Dp = 22.dp,
+    iconSize: Dp = 24.dp,
     enabled: Boolean = true,
     badge: Int = 0,
 ) {
-    Box(modifier) {
-        Box(
-            Modifier
-                .size(size)
-                .shadow(6.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.25f))
-                .clip(CircleShape)
-                .background(glassFill())
-                .border(glassEdge(strong = true), CircleShape)
-                .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-            contentAlignment = Alignment.Center,
+    val iconContent: @Composable () -> Unit = {
+        BadgedBox(
+            badge = {
+                if (badge > 0) Badge { Text(badge.toString()) }
+            },
         ) {
-            Icon(
-                icon,
-                contentDescription = contentDescription,
-                tint = if (enabled) tint else tint.copy(alpha = 0.3f),
-                modifier = Modifier.size(iconSize),
-            )
+            Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(iconSize.coerceAtMost(24.dp)))
         }
-        if (badge > 0) {
-            Text(
-                badge.toString(),
-                style = MaterialTheme.typography.labelSmall,
-                color = Color.White,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = 4.dp, y = (-4).dp)
-                    .widthIn(min = 18.dp)
-                    .background(MaterialTheme.apple.red, CircleShape)
-                    .padding(horizontal = 5.dp, vertical = 2.dp),
-            )
+    }
+    val colors = IconButtonDefaults.iconButtonColors(
+        contentColor = tint,
+        disabledContentColor = tint.copy(alpha = 0.38f),
+    )
+    if (LocalInTopBar.current) {
+        IconButton(onClick = onClick, modifier = modifier, enabled = enabled, colors = colors, content = iconContent)
+    } else {
+        Surface(
+            onClick = onClick,
+            enabled = enabled,
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = if (enabled) tint else tint.copy(alpha = 0.38f),
+            shadowElevation = 3.dp,
+            modifier = modifier.size(size),
+        ) {
+            Box(contentAlignment = Alignment.Center) { iconContent() }
         }
     }
 }
 
-/** A glass capsule with a word in it, like "Restore" or "Empty", for bars. */
+/** A text action, like "Restore" or "Save", for top bars. */
 @Composable
 internal fun GlassTextButton(
     text: String,
@@ -451,101 +302,52 @@ internal fun GlassTextButton(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.primary,
 ) {
-    Box(
-        modifier
-            .height(40.dp)
-            .shadow(6.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.25f))
-            .clip(CircleShape)
-            .background(glassFill())
-            .border(glassEdge(strong = true), CircleShape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text, style = MaterialTheme.typography.titleSmall, color = color)
+    TextButton(onClick = onClick, modifier = modifier, colors = ButtonDefaults.textButtonColors(contentColor = color)) {
+        Text(text, style = MaterialTheme.typography.labelLarge)
     }
 }
 
-/** A screen's big title, iOS style, with an optional line under it and buttons beside it. */
+/** A screen's big title, like a Material large top app bar, with an optional line under it. */
 @Composable
 internal fun LargeTitle(title: String, subtitle: String? = null) {
-    Column(Modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp)) {
+    Column(Modifier.padding(start = 4.dp, top = 8.dp, bottom = 8.dp)) {
+        Text(title, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
         if (subtitle != null) {
             Text(
-                subtitle.uppercase(),
-                style = MaterialTheme.typography.labelMedium,
+                subtitle,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp),
             )
         }
-        Text(title, style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
-/** One of the floating tab bar's tabs. */
+/** One of the navigation bar's destinations. */
 internal class TabItem(val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
 
-/** The floating glass tab bar: a frosted capsule above the bottom edge, with a lens over the current tab. */
+/** The Material navigation bar along the bottom, with the pill indicator behind the current tab. */
 @Composable
-internal fun GlassTabBar(
+internal fun AppNavigationBar(
     items: List<TabItem>,
     selected: Int,
     onSelect: (Int) -> Unit,
-    hazeState: HazeState,
     modifier: Modifier = Modifier,
 ) {
-    val itemWidth = 104.dp
-    val lensOffset by animateDpAsState(itemWidth * selected, spring(dampingRatio = 0.75f, stiffness = 500f), label = "lens")
-    val shape = CircleShape
-    val dark = LocalDarkTheme.current
-    Box(
-        modifier
-            .padding(bottom = 14.dp)
-            .shadow(24.dp, shape, ambientColor = Color.Black.copy(alpha = 0.35f), spotColor = Color.Black.copy(alpha = 0.35f))
-            .clip(shape)
-            .hazeChild(hazeState, glassBarStyle())
-            .border(glassEdge(strong = true), shape)
-            .padding(6.dp),
-    ) {
-        // The lens: a brighter pane of glass sliding under the selected tab.
-        Box(
-            Modifier
-                .offset(x = lensOffset)
-                .width(itemWidth)
-                .height(56.dp)
-                .clip(shape)
-                .background(if (dark) Color.White.copy(alpha = 0.12f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.10f))
-                .border(glassEdge(), shape),
-        )
-        Row {
-            items.forEachIndexed { index, item ->
-                val isSelected = index == selected
-                val tint by animateColorAsState(
-                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                    label = "tab",
-                )
-                Column(
-                    Modifier
-                        .width(itemWidth)
-                        .height(56.dp)
-                        .clip(shape)
-                        .clickable(role = Role.Tab, onClickLabel = item.label) { onSelect(index) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Icon(
-                        if (isSelected) item.selectedIcon else item.icon,
-                        contentDescription = null,
-                        tint = tint,
-                        modifier = Modifier.size(24.dp),
-                    )
-                    Text(item.label, style = MaterialTheme.typography.labelSmall, color = tint)
-                }
-            }
+    NavigationBar(modifier = modifier, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+        items.forEachIndexed { index, item ->
+            val isSelected = index == selected
+            NavigationBarItem(
+                selected = isSelected,
+                onClick = { onSelect(index) },
+                icon = { Icon(if (isSelected) item.selectedIcon else item.icon, contentDescription = null) },
+                label = { Text(item.label) },
+            )
         }
     }
 }
 
-/** A big filled capsule button, the main action on a card or page. */
+/** A filled Material button, the main action on a card or page. */
 @Composable
 internal fun PrimaryButton(
     text: String,
@@ -554,12 +356,12 @@ internal fun PrimaryButton(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     container: Color = MaterialTheme.colorScheme.primary,
-    content: Color = Color.White,
+    content: Color = MaterialTheme.colorScheme.onPrimary,
 ) {
-    CapsuleButton(text, onClick, modifier, icon, enabled, container, content)
+    AppButton(text, onClick, modifier, icon, enabled, container, content)
 }
 
-/** A capsule tinted with the accent colour, for second-tier actions. */
+/** A tonal Material button, for second-tier actions. */
 @Composable
 internal fun TintedButton(
     text: String,
@@ -569,11 +371,20 @@ internal fun TintedButton(
     enabled: Boolean = true,
     color: Color = MaterialTheme.colorScheme.primary,
 ) {
-    CapsuleButton(text, onClick, modifier, icon, enabled, color.copy(alpha = 0.14f), color)
+    val tonal = color == MaterialTheme.colorScheme.primary
+    AppButton(
+        text,
+        onClick,
+        modifier,
+        icon,
+        enabled,
+        container = if (tonal) MaterialTheme.colorScheme.secondaryContainer else color.copy(alpha = 0.14f),
+        content = if (tonal) MaterialTheme.colorScheme.onSecondaryContainer else color,
+    )
 }
 
 @Composable
-private fun CapsuleButton(
+private fun AppButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier,
@@ -582,62 +393,38 @@ private fun CapsuleButton(
     container: Color,
     content: Color,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, spring(stiffness = 700f), label = "press")
-    Row(
-        modifier
-            .height(50.dp)
-            .scale(scale)
-            .alpha(if (enabled) 1f else 0.4f)
-            .clip(CircleShape)
-            .background(container)
-            .clickable(
-                interactionSource = interaction,
-                indication = ripple(color = content),
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .padding(horizontal = 22.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+    Button(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 40.dp),
+        enabled = enabled,
+        colors = ButtonDefaults.buttonColors(containerColor = container, contentColor = content),
+        contentPadding = if (icon != null) ButtonDefaults.ButtonWithIconContentPadding else ButtonDefaults.ContentPadding,
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
+            Icon(icon, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
         }
-        Text(text, style = MaterialTheme.typography.labelLarge, color = content, maxLines = 1)
+        Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
-/** An iOS-style switch: green when on, white knob, no outline. */
+/** A Material 3 switch, with a tick on the thumb when it's on. */
 @Composable
 internal fun AppSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true) {
-    val apple = MaterialTheme.apple
     Switch(
         checked = checked,
         onCheckedChange = onCheckedChange,
         enabled = enabled,
-        thumbContent = null,
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = Color.White,
-            checkedTrackColor = apple.green,
-            checkedBorderColor = Color.Transparent,
-            uncheckedThumbColor = Color.White,
-            uncheckedTrackColor = apple.fill,
-            uncheckedBorderColor = Color.Transparent,
-            disabledCheckedTrackColor = apple.green.copy(alpha = 0.4f),
-            disabledCheckedThumbColor = Color.White,
-            disabledUncheckedTrackColor = apple.fill.copy(alpha = 0.5f),
-            disabledUncheckedThumbColor = Color.White.copy(alpha = 0.8f),
-            disabledUncheckedBorderColor = Color.Transparent,
-            disabledCheckedBorderColor = Color.Transparent,
-        ),
+        thumbContent = if (checked) {
+            { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) }
+        } else {
+            null
+        },
     )
 }
 
-/** An iOS segmented control: a grey track with a white knob that slides to the picked option. */
+/** Material segmented buttons: one choice from a few, with a tick on the picked one. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SegmentedControl(
     options: List<String>,
@@ -646,61 +433,28 @@ internal fun SegmentedControl(
     modifier: Modifier = Modifier,
     icons: List<ImageVector>? = null,
 ) {
-    val apple = MaterialTheme.apple
-    val dark = LocalDarkTheme.current
-    var widthPx by remember { mutableIntStateOf(0) }
-    val density = LocalDensity.current
-    val segment = with(density) { (widthPx / options.size.coerceAtLeast(1)).toDp() }
-    val knobOffset by animateDpAsState(segment * (selected ?: 0), spring(dampingRatio = 0.8f, stiffness = 600f), label = "knob")
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(40.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(apple.fill)
-            .onSizeChanged { widthPx = it.width - with(density) { 6.dp.roundToPx() } }
-            .padding(3.dp),
-    ) {
-        if (selected != null && widthPx > 0) {
-            Box(
-                Modifier
-                    .offset(x = knobOffset)
-                    .width(segment)
-                    .fillMaxHeight()
-                    .shadow(3.dp, RoundedCornerShape(9.dp))
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(if (dark) Color(0xFF636366) else Color.White),
-            )
-        }
-        Row(Modifier.fillMaxSize()) {
-            options.forEachIndexed { index, label ->
-                Row(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(9.dp))
-                        .clickable(role = Role.RadioButton) { onSelect(index) },
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    icons?.getOrNull(index)?.let {
-                        Icon(it, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurface)
-                        Spacer(Modifier.width(6.dp))
-                    }
-                    Text(
-                        label,
-                        style = if (index == selected) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+    SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
+        options.forEachIndexed { index, label ->
+            val picked = index == selected
+            SegmentedButton(
+                selected = picked,
+                onClick = { onSelect(index) },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                icon = {
+                    val own = icons?.getOrNull(index)
+                    SegmentedButtonDefaults.Icon(
+                        active = picked,
+                        inactiveContent = own?.let { { Icon(it, contentDescription = null, modifier = Modifier.size(18.dp)) } },
                     )
-                }
+                },
+            ) {
+                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
 }
 
-/** A section title in a list, with an optional "See All" style link on the right. */
+/** A section title in a list, with an optional "See all" style action on the right. */
 @Composable
 internal fun SectionTitle(
     text: String,
@@ -709,17 +463,14 @@ internal fun SectionTitle(
     action: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
-    Row(modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        // A short red flash before the title, like a race team's livery.
-        Box(
-            Modifier
-                .padding(end = 10.dp)
-                .size(width = 4.dp, height = 20.dp)
-                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)),
-        )
+    Row(
+        modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp).heightIn(min = 40.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(
             text,
-            style = MaterialTheme.typography.titleLarge.copy(fontStyle = FontStyle.Italic),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
         if (trailing != null) {
@@ -727,31 +478,16 @@ internal fun SectionTitle(
                 trailing,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 2.dp),
+                modifier = Modifier.padding(end = 4.dp),
             )
         }
         if (action != null && onAction != null) {
-            Row(
-                Modifier
-                    .padding(start = 8.dp)
-                    .clip(CircleShape)
-                    .clickable(role = Role.Button, onClick = onAction)
-                    .padding(start = 8.dp, top = 2.dp, bottom = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(action, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
-                Icon(
-                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
+            TextButton(onClick = onAction) { Text(action) }
         }
     }
 }
 
-/** A grouped list section, iOS Settings style: a small caps header, rounded rows, a footnote. */
+/** A settings-style group: a small accent header, rows on one rounded card, a footnote. */
 @Composable
 internal fun GroupedSection(
     header: String? = null,
@@ -762,13 +498,13 @@ internal fun GroupedSection(
     Column(modifier.fillMaxWidth()) {
         if (header != null) {
             Text(
-                header.uppercase(),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                header,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
             )
         }
-        GlassCard(contentPadding = PaddingValues(0.dp), shape = RoundedCornerShape(18.dp), content = content)
+        GlassCard(contentPadding = PaddingValues(vertical = 4.dp), shape = RoundedCornerShape(20.dp), content = content)
         if (footer != null) {
             Text(
                 footer,
@@ -780,7 +516,7 @@ internal fun GroupedSection(
     }
 }
 
-/** One row of a grouped section: a coloured icon tile, a title and detail, and a switch, value or chevron on the right. */
+/** One row of a grouped section: an icon in a tinted circle, a title and detail, and a switch or value on the right. */
 @Composable
 internal fun GroupedRow(
     title: String,
@@ -797,25 +533,26 @@ internal fun GroupedRow(
     Row(
         modifier
             .fillMaxWidth()
+            .heightIn(min = 56.dp)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
             Box(
-                Modifier.size(30.dp).background(iconColor, RoundedCornerShape(8.dp)),
+                Modifier.size(40.dp).background(iconColor.copy(alpha = 0.16f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(22.dp))
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(16.dp))
         }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = titleColor)
             if (subtitle != null) {
                 Text(
                     subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -823,7 +560,7 @@ internal fun GroupedRow(
         if (value != null) {
             Text(
                 value,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 8.dp),
             )
@@ -832,25 +569,14 @@ internal fun GroupedRow(
             Spacer(Modifier.width(8.dp))
             it()
         }
-        if (showChevron) {
-            Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.apple.tertiaryLabel,
-                modifier = Modifier.padding(start = 4.dp).size(24.dp),
-            )
-        }
     }
 }
 
-/** The hairline between grouped rows, inset past the icon like iOS. */
+/** The thin line between grouped rows, inset past the icon. */
 @Composable
-internal fun RowDivider(inset: Dp = 60.dp) {
-    Box(
-        Modifier
-            .padding(start = inset)
-            .fillMaxWidth()
-            .height(0.5.dp)
-            .background(MaterialTheme.colorScheme.outlineVariant),
+internal fun RowDivider(inset: Dp = 72.dp) {
+    HorizontalDivider(
+        modifier = Modifier.padding(start = inset, end = 16.dp),
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
     )
 }

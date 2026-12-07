@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NearMe
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,12 +32,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dannylombardo.gpstracker.data.DriveBin
 import com.dannylombardo.gpstracker.ui.theme.ThemeMode
+import com.dannylombardo.gpstracker.ui.theme.dynamicColorSupported
 import com.dannylombardo.gpstracker.ui.theme.apple
 
-/** Appearance, gas station spotting, cars and Recently deleted, in iOS Settings-style groups. */
+/** Appearance, gas station spotting, cars and Recently deleted, in Android settings-style groups. */
 @Composable
 internal fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val wallpaperColors by viewModel.wallpaperColors.collectAsStateWithLifecycle()
     val stationSpotting by viewModel.stationSpotting.collectAsStateWithLifecycle()
     val cars by viewModel.cars.collectAsStateWithLifecycle()
     val binnedTrips by viewModel.binnedTrips.collectAsStateWithLifecycle()
@@ -76,6 +79,17 @@ internal fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                         selected = themeMode.ordinal,
                         onSelect = { viewModel.setThemeMode(ThemeMode.entries[it]) },
                         icons = listOf(Icons.Rounded.BrightnessAuto, Icons.Rounded.LightMode, Icons.Rounded.DarkMode),
+                    )
+                }
+                if (dynamicColorSupported) {
+                    RowDivider(inset = 16.dp)
+                    GroupedRow(
+                        "Wallpaper colours",
+                        icon = Icons.Rounded.Palette,
+                        iconColor = MaterialTheme.colorScheme.primary,
+                        subtitle = if (wallpaperColors) "Colours from your wallpaper (Material You)" else "Racing red",
+                        onClick = { viewModel.setWallpaperColors(!wallpaperColors) },
+                        trailing = { AppSwitch(checked = wallpaperColors, onCheckedChange = viewModel::setWallpaperColors) },
                     )
                 }
             }

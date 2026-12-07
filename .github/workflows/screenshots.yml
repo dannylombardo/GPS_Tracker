@@ -1,0 +1,69 @@
+name: Screenshots
+
+# Builds the debug APK, fills it with demo drives and fill-ups on an emulator, and saves
+# light and dark screenshots of the main screens as the "screenshots" artifact. Runs on
+# pull requests that change the UI, and by hand from the Actions tab.
+on:
+  pull_request:
+    paths:
+      - "app/src/main/java/com/dannylombardo/gpstracker/ui/**"
+      - "app/src/main/res/**"
+      - ".github/screenshots/**"
+      - ".github/workflows/screenshots.yml"
+  workflow_dispatch:
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Debug APK
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Shoot on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash .github/screenshots/run.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots/
+
+      # Also keep the latest set on the "screenshots" branch, so they can be viewed on
+      # GitHub (and linked from a PR) without downloading the artifact.
+      - name: Publish to screenshots branch
+        if: always()
+        run: |
+          [ -n "$(ls shots 2>/dev/null)" ] || exit 0
+          cd shots
+          git init -q -b screenshots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -qm "Screenshots from ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" screenshots

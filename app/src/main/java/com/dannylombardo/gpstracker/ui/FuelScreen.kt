@@ -102,7 +102,7 @@ internal fun FuelScreen(viewModel: MainViewModel, listState: LazyListState, padd
             SectionTitle(
                 "This month",
                 trailing = monthFuelUps.takeIf { it.isNotEmpty() }?.let { formatMoney(it.sumOf { f -> f.totalCost }) },
-                action = "See All",
+                action = "See all",
                 onAction = viewModel::openFuelHistory,
             )
         }

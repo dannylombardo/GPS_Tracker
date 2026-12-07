@@ -41,13 +41,13 @@ internal fun ScreenHeader(title: String, subtitle: String? = null) {
     LargeTitle(title, subtitle)
 }
 
-/** A small grey caps heading over a group of rows, like iOS's grouped lists. */
+/** A small accent-coloured heading over a group of rows, as in Android's settings lists. */
 @Composable
 internal fun SectionHeader(text: String, modifier: Modifier = Modifier) {
     Text(
-        text.uppercase(),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
         modifier = modifier.padding(start = 16.dp, top = 12.dp),
     )
 }
