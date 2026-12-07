@@ -5,8 +5,9 @@ package com.dannylombardo.gpstracker.data
  * drive, fill right up again, and the litres it took to refill (plus any part fills
  * in between) are what the drives in between used.
  *
- * Only drives that count as yours go into the distance. A drive belongs to the
- * stretch in which it started.
+ * Every drive in the car goes into the distance, whoever was driving, because
+ * someone else's kilometres burn the same tank. Binned drives are left out. A drive
+ * belongs to the stretch in which it started.
  */
 object FuelEconomy {
 
@@ -29,7 +30,7 @@ object FuelEconomy {
 
     /** What happened between one fill-up and the car's fill-up before it. */
     data class FuelUpStats(
-        /** Your kilometres since the previous fill-up, of any kind; null for the car's first. */
+        /** The car's kilometres (anyone driving) since the previous fill-up, of any kind; null for the car's first. */
         val distanceSincePreviousMeters: Double?,
         val millisSincePrevious: Long?,
         /** The full-tank-to-full-tank stretch this fill-up closed, when it's a full tank after another one. */
@@ -90,10 +91,11 @@ object FuelEconomy {
 
     fun summarise(fuelUps: List<FuelUp>, trips: List<Trip>): Summary {
         val sorted = fuelUps.sortedWith(compareBy({ it.time }, { it.id }))
-        val mine = trips.filter { it.endTime != null && it.countsAsMine }
+        // Whoever drove, the car used the fuel: count everyone's drives, not just yours.
+        val driven = trips.filter { it.endTime != null && it.deletedAt == null }
 
         fun distanceBetween(from: Long, until: Long) =
-            mine.filter { it.startTime >= from && it.startTime < until }.sumOf { it.distanceMeters }
+            driven.filter { it.startTime >= from && it.startTime < until }.sumOf { it.distanceMeters }
 
         val intervals = mutableListOf<Interval>()
         val stats = mutableMapOf<Long, FuelUpStats>()

@@ -57,10 +57,21 @@ class FuelEconomyTest {
     }
 
     @Test
-    fun drivesBySomeoneElseAreLeftOut() {
+    fun drivesBySomeoneElseCount() {
+        val summary = FuelEconomy.summarise(
+            listOf(fill(1, 0, 40.0), fill(2, 10, 44.0)),
+            listOf(drive(1, 1, 250.0, isMine = true), drive(2, 2, 300.0, isMine = false), drive(3, 3, 0.0)),
+        )
+        // 44 L over 550 km: the someone-else drive burnt the same tank.
+        assertEquals(8.0, summary.averageLitresPer100Km!!, 1e-9)
+        assertEquals(550_000.0, summary.stats.getValue(2).distanceSincePreviousMeters!!, 1e-6)
+    }
+
+    @Test
+    fun binnedDrivesAreLeftOut() {
         val summary = FuelEconomy.summarise(
             listOf(fill(1, 0, 40.0), fill(2, 10, 20.0)),
-            listOf(drive(1, 1, 250.0, isMine = true), drive(2, 2, 300.0, isMine = false), drive(3, 3, 0.0)),
+            listOf(drive(1, 1, 250.0), drive(2, 2, 300.0, isMine = false).copy(deletedAt = 5L)),
         )
         assertEquals(8.0, summary.averageLitresPer100Km!!, 1e-9)
     }

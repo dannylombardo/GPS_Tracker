@@ -399,8 +399,8 @@ private fun ManualTripForm(
                         icons = listOf(Icons.Rounded.Person, Icons.Rounded.Group),
                     )
                     Text(
-                        if (isMine) "Counts towards your weekly totals and fuel economy."
-                        else "Kept with the car's drives and in Everyone's driving, but left out of your own totals.",
+                        if (isMine) "Counts towards your weekly totals and the car's fuel economy."
+                        else "Left out of your own totals, but its km still count towards the car's fuel economy.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
