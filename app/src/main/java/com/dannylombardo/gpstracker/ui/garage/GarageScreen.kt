@@ -32,7 +32,7 @@ import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.LocalGasStation
-import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
@@ -60,7 +60,6 @@ import com.dannylombardo.gpstracker.ui.HeroCard
 import com.dannylombardo.gpstracker.ui.LargeTitle
 import com.dannylombardo.gpstracker.ui.SectionTitle
 import com.dannylombardo.gpstracker.ui.formatConsumption
-import com.dannylombardo.gpstracker.ui.formatDuration
 import com.dannylombardo.gpstracker.ui.formatMoney
 import com.dannylombardo.gpstracker.ui.formatSpeed
 import com.dannylombardo.gpstracker.ui.kmNumber
@@ -80,7 +79,7 @@ internal object GarageColors {
     val gold = listOf(Color(0xFFF7B733), Color(0xFFB9590B))
 }
 
-/** The Garage tab: your car, its upkeep and running costs, your driving, and your data. */
+/** The Garage tab: your car, its mileage, upkeep and running costs, and your data. Fun stats live on the Stats tab. */
 @Composable
 internal fun GarageScreen(vm: GarageViewModel, listState: LazyListState, padding: PaddingValues) {
     val cars by vm.cars.collectAsStateWithLifecycle()
@@ -89,11 +88,6 @@ internal fun GarageScreen(vm: GarageViewModel, listState: LazyListState, padding
     val live by vm.live.collectAsStateWithLifecycle()
     val budget by vm.budget.collectAsStateWithLifecycle()
     val monthSpent by vm.monthSpent.collectAsStateWithLifecycle()
-    val score by vm.score.collectAsStateWithLifecycle()
-    val bests by vm.bests.collectAsStateWithLifecycle()
-    val badges by vm.badges.collectAsStateWithLifecycle()
-    val places by vm.places.collectAsStateWithLifecycle()
-    val periods by vm.recapPeriods.collectAsStateWithLifecycle()
 
     LazyColumn(
         state = listState,
@@ -128,6 +122,10 @@ internal fun GarageScreen(vm: GarageViewModel, listState: LazyListState, padding
             }
         }
 
+        garage?.let { g ->
+            item(key = "mileage") { MileageCard(g) }
+        }
+
         item(key = "upkeep-title") {
             SectionTitle("Upkeep", action = "See all", onAction = { vm.open(GaragePage.Maintenance) })
         }
@@ -149,43 +147,6 @@ internal fun GarageScreen(vm: GarageViewModel, listState: LazyListState, padding
             )
         }
 
-        item(key = "drive-title") {
-            SectionTitle("Your driving", action = "Details", onAction = { vm.open(GaragePage.Score) })
-        }
-        item(key = "score") {
-            ScorePreview(score, onClick = { vm.open(GaragePage.Score) })
-        }
-        item(key = "records") {
-            RecordsStrip(bests, badges.count { it.unlocked }, badges.size, onClick = { vm.open(GaragePage.Records) })
-        }
-
-        item(key = "wrapped-title") { SectionTitle("Recaps") }
-        item(key = "wrapped") {
-            RecapStrip(periods.first.take(6), periods.second.take(3), onOpen = { vm.open(GaragePage.Wrapped(it)) })
-        }
-
-        item(key = "places") {
-            val p = places
-            GlassCard(onClick = { vm.open(GaragePage.Places) }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconTile(Icons.Rounded.Place, MaterialTheme.apple.teal)
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Places & commute", style = MaterialTheme.typography.titleMedium)
-                        val commute = p?.toWork
-                        Text(
-                            when {
-                                commute != null -> "Home to work: ${formatDuration(commute.averageMillis)} on average"
-                                p != null && p.places.isNotEmpty() -> "${p.places.size} regular spots found"
-                                else -> "Your regular spots show up after a few drives"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
         item(key = "data") {
             GlassCard(onClick = { vm.open(GaragePage.Data) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -217,7 +178,7 @@ internal fun IconTile(icon: ImageVector, color: Color, size: Int = 36) {
 
 /** A pulsing green banner while a drive is being recorded, opening the live dash. */
 @Composable
-private fun LiveBanner(speedKmh: Int?, km: Double, onClick: () -> Unit) {
+internal fun LiveBanner(speedKmh: Int?, km: Double, onClick: () -> Unit) {
     val pulse = rememberInfiniteTransition(label = "pulse")
     val dot by pulse.animateFloat(0.3f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "dot")
     HeroCard(GarageColors.live, modifier = Modifier.clickable(onClick = onClick), watermark = Icons.Rounded.Speed) {
@@ -240,7 +201,7 @@ private fun LiveBanner(speedKmh: Int?, km: Double, onClick: () -> Unit) {
 }
 
 @Composable
-private fun CarPicker(cars: List<Car>, selected: Long?, onPick: (Long) -> Unit) {
+internal fun CarPicker(cars: List<Car>, selected: Long?, onPick: (Long) -> Unit) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         cars.forEach { car ->
             val on = car.id == selected
@@ -308,6 +269,32 @@ private fun CarCard(g: CarGarage, onEdit: () -> Unit) {
             g.economy.averageLitresPer100Km?.let { DarkFigure("Average", formatConsumption(it)) }
             if (spec?.horsepower == null) DarkFigure("Drives", g.driveCount.toString())
             if (g.maintenanceSpent > 0) DarkFigure("Upkeep", formatMoney(g.maintenanceSpent))
+        }
+    }
+}
+
+/** How far this car goes: this week, month and year, and its usual month. */
+@Composable
+private fun MileageCard(g: CarGarage) {
+    val m = g.mileage
+    GlassCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconTile(Icons.Rounded.Route, MaterialTheme.apple.blue)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Mileage", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    m.kmPerMonth?.let { "About ${formatKmWhole(it)} a month" } ?: "Fills in as this car drives",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row {
+            Figure("This week", formatKmWhole(m.weekKm), Modifier.weight(1f))
+            Figure("This month", formatKmWhole(m.monthKm), Modifier.weight(1f))
+            Figure("This year", formatKmWhole(m.yearKm), Modifier.weight(1f))
         }
     }
 }
@@ -433,7 +420,7 @@ private fun FuelPreview(
 }
 
 @Composable
-private fun ScorePreview(score: ScoreSummary?, onClick: () -> Unit) {
+internal fun ScorePreview(score: ScoreSummary?, onClick: () -> Unit) {
     GlassCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val week = score?.weekAverage
@@ -471,7 +458,7 @@ private fun ScorePreview(score: ScoreSummary?, onClick: () -> Unit) {
 }
 
 @Composable
-private fun RecordsStrip(bests: com.dannylombardo.gpstracker.garage.Records.Bests?, unlocked: Int, total: Int, onClick: () -> Unit) {
+internal fun RecordsStrip(bests: com.dannylombardo.gpstracker.garage.Records.Bests?, unlocked: Int, total: Int, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -485,7 +472,7 @@ private fun RecordsStrip(bests: com.dannylombardo.gpstracker.garage.Records.Best
 }
 
 @Composable
-private fun RecordTile(icon: ImageVector, color: Color, label: String, value: String, onClick: () -> Unit) {
+internal fun RecordTile(icon: ImageVector, color: Color, label: String, value: String, onClick: () -> Unit) {
     GlassCard(modifier = Modifier.width(132.dp), onClick = onClick, contentPadding = PaddingValues(14.dp)) {
         IconTile(icon, color, size = 30)
         Spacer(Modifier.height(10.dp))
@@ -495,7 +482,7 @@ private fun RecordTile(icon: ImageVector, color: Color, label: String, value: St
 }
 
 @Composable
-private fun RecapStrip(months: List<YearMonth>, years: List<Int>, onOpen: (Recap.Period) -> Unit) {
+internal fun RecapStrip(months: List<YearMonth>, years: List<Int>, onOpen: (Recap.Period) -> Unit) {
     if (months.isEmpty()) {
         GlassCard {
             Text("Your first recap appears after your first drive.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

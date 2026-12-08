@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,6 +41,7 @@ import com.dannylombardo.gpstracker.ui.theme.apple
 internal fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val wallpaperColors by viewModel.wallpaperColors.collectAsStateWithLifecycle()
+    val countUp by viewModel.countUp.collectAsStateWithLifecycle()
     val stationSpotting by viewModel.stationSpotting.collectAsStateWithLifecycle()
     val cars by viewModel.cars.collectAsStateWithLifecycle()
     val binnedTrips by viewModel.binnedTrips.collectAsStateWithLifecycle()
@@ -92,6 +94,19 @@ internal fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                         trailing = { AppSwitch(checked = wallpaperColors, onCheckedChange = viewModel::setWallpaperColors) },
                     )
                 }
+                RowDivider(inset = 16.dp)
+                GroupedRow(
+                    "Count up kilometres",
+                    icon = Icons.Rounded.Speed,
+                    iconColor = MaterialTheme.apple.orange,
+                    subtitle = if (countUp) {
+                        "The main page counts up once when you open the app"
+                    } else {
+                        "Totals show straight away"
+                    },
+                    onClick = { viewModel.setCountUp(!countUp) },
+                    trailing = { AppSwitch(checked = countUp, onCheckedChange = viewModel::setCountUp) },
+                )
             }
 
             GroupedSection(
