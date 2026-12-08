@@ -29,6 +29,11 @@ import com.dannylombardo.gpstracker.ui.garage.StatsScreen
 import com.dannylombardo.gpstracker.ui.garage.GarageOverlay
 import com.dannylombardo.gpstracker.ui.garage.GarageScreen
 import com.dannylombardo.gpstracker.ui.garage.GarageViewModel
+import com.dannylombardo.gpstracker.ui.racing.RacingOverlay
+import com.dannylombardo.gpstracker.ui.racing.RacingScreen
+import com.dannylombardo.gpstracker.ui.racing.RacingViewModel
+import androidx.compose.material.icons.outlined.SportsScore
+import androidx.compose.material.icons.rounded.SportsScore
 import androidx.compose.material.icons.outlined.LocalGasStation
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DirectionsCar
@@ -68,6 +73,7 @@ private enum class Tab(val label: String, val selectedIcon: ImageVector, val ico
     Fuel("Fuel", Icons.Rounded.LocalGasStation, Icons.Outlined.LocalGasStation),
     Garage("Garage", Icons.Rounded.Garage, Icons.Outlined.Garage),
     Stats("Stats", Icons.Rounded.EmojiEvents, Icons.Outlined.EmojiEvents),
+    Racing("Racing", Icons.Rounded.SportsScore, Icons.Outlined.SportsScore),
 }
 
 /** What fills the screen, deepest last: the tabs, a day, All drives, All fill-ups or Settings, the cars page or Recently deleted, a drive's page. */
@@ -110,7 +116,7 @@ private sealed interface Page {
 /** The tabs, with the other pages sliding in over them when opened. */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel) {
+fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel, racing: RacingViewModel) {
     val openTripId by viewModel.openTripId.collectAsStateWithLifecycle()
     val carsOpen by viewModel.carsOpen.collectAsStateWithLifecycle()
     val historyOpen by viewModel.historyOpen.collectAsStateWithLifecycle()
@@ -130,6 +136,7 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel) {
     val fuelList = rememberLazyListState()
     val garageList = rememberLazyListState()
     val statsList = rememberLazyListState()
+    val racingList = rememberLazyListState()
     val historyList = rememberLazyListState()
     val openedWeeks = remember { mutableStateMapOf<LocalDate, Boolean>() }
     val fuelHistoryList = rememberLazyListState()
@@ -142,6 +149,9 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel) {
             viewModel.closeTrip()
             tab = Tab.Garage
         }
+    }
+    LaunchedEffect(Unit) {
+        racing.messages.collect { snackbar.showSnackbar(it, withDismissAction = true) }
     }
     LaunchedEffect(Unit) {
         viewModel.binnedEvents.collect { binned ->
@@ -220,6 +230,8 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel) {
                     garageList = garageList,
                     statsList = statsList,
                     garage = garage,
+                    racingList = racingList,
+                    racing = racing,
                 )
             }
         }
@@ -254,6 +266,9 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel) {
         // The Garage's own pages (live dash, upkeep, recaps...) slide in over everything.
         GarageOverlay(garage, onOpenTrip = viewModel::openTrip)
 
+        // Racing's live timer and run/session pages, the same way.
+        RacingOverlay(racing)
+
         SnackbarHost(
             snackbar,
             Modifier
@@ -286,12 +301,15 @@ private fun TabsPage(
     garageList: LazyListState,
     statsList: LazyListState,
     garage: GarageViewModel,
+    racingList: LazyListState,
+    racing: RacingViewModel,
 ) {
     val list = when (tab) {
         Tab.Drives -> drivesList
         Tab.Fuel -> fuelList
         Tab.Garage -> garageList
         Tab.Stats -> statsList
+        Tab.Racing -> racingList
     }
     val scrolled by list.scrolledState()
     val titleGone by list.largeTitleGoneState()
@@ -300,7 +318,7 @@ private fun TabsPage(
         title = tab.label,
         scrolled = scrolled,
         showTitle = titleGone,
-        bottomSpace = if (tab == Tab.Garage || tab == Tab.Stats) TabBarSpace else TabBarSpace + 72.dp,
+        bottomSpace = if (tab == Tab.Garage || tab == Tab.Stats || tab == Tab.Racing) TabBarSpace else TabBarSpace + 72.dp,
         actions = {
             GlassIconButton(Icons.Rounded.Settings, contentDescription = "Settings", onClick = viewModel::openSettings)
         },
@@ -310,7 +328,7 @@ private fun TabsPage(
             val fab: Pair<String, () -> Unit>? = when (tab) {
                 Tab.Drives -> "Add trip" to { viewModel.openManualTrip() }
                 Tab.Fuel -> "Add fill-up" to { viewModel.openFuelUp() }
-                Tab.Garage, Tab.Stats -> null
+                Tab.Garage, Tab.Stats, Tab.Racing -> null
             }
             if (fab != null) {
                 ExtendedFloatingActionButton(
@@ -340,6 +358,7 @@ private fun TabsPage(
                 Tab.Fuel -> FuelScreen(viewModel, fuelList, padding)
                 Tab.Garage -> GarageScreen(garage, garageList, padding)
                 Tab.Stats -> StatsScreen(garage, statsList, padding)
+                Tab.Racing -> RacingScreen(racing, racingList, padding)
             }
         }
     }
