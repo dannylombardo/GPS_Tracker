@@ -36,6 +36,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.dannylombardo.gpstracker.tracking.SpeedSmoother
+import com.dannylombardo.gpstracker.tracking.LiveDrive
+import com.dannylombardo.gpstracker.tracking.DriveState
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -73,6 +80,11 @@ private val DashMuted = Color(0xFF8B8B93)
 internal fun LiveDriveScreen(vm: GarageViewModel, onBack: () -> Unit) {
     val live by vm.live.collectAsStateWithLifecycle()
     val keepOn by vm.keepScreenOn.collectAsStateWithLifecycle()
+    // While the dash is on screen, GPS reports every second so the speed keeps up.
+    LifecycleStartEffect(Unit) {
+        DriveState.dashShown()
+        onStopOrDispose { DriveState.dashHidden() }
+    }
     val view = LocalView.current
     DisposableEffect(keepOn, live != null) {
         view.keepScreenOn = keepOn && live != null
@@ -134,7 +146,6 @@ internal fun LiveDriveScreen(vm: GarageViewModel, onBack: () -> Unit) {
             }
 
             val drive = live
-            val kmh = drive?.speedMetersPerSecond?.let { (it * 3.6).toFloat() } ?: 0f
             val topKmh = (drive?.topSpeedMetersPerSecond ?: 0.0) * 3.6
             val dialMax = when {
                 topKmh > 180 -> 260f
@@ -142,23 +153,11 @@ internal fun LiveDriveScreen(vm: GarageViewModel, onBack: () -> Unit) {
                 else -> 180f
             }
             Spacer(Modifier.height(12.dp))
-            Speedometer(
-                kmh = kmh,
+            LiveSpeedometer(
+                drive = drive,
                 maxKmh = dialMax,
-                accent = DashRed,
-                face = DashText,
-                redlineKmh = dialMax * 0.75f,
                 modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp).aspectRatio(1f),
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        if (drive?.speedMetersPerSecond != null) kmh.roundToInt().toString() else "–",
-                        style = MaterialTheme.typography.displayLarge.copy(fontSize = 84.sp, fontWeight = FontWeight.Bold).tabular(),
-                        color = DashText,
-                    )
-                    Text("KM/H", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 3.sp), color = DashMuted)
-                }
-            }
+            )
 
             if (drive == null) {
                 Spacer(Modifier.height(16.dp))
@@ -204,6 +203,50 @@ internal fun LiveDriveScreen(vm: GarageViewModel, onBack: () -> Unit) {
                 color = DashMuted,
                 modifier = Modifier.padding(top = 12.dp),
             )
+        }
+    }
+}
+
+/**
+ * The speedometer with its digital readout. GPS speed comes in every second or so;
+ * [SpeedSmoother] glides needle and number between readings every frame, so the
+ * digits count through each km/h instead of leaping. The readout sits in the dial's
+ * clear middle, sized to the dial, where the needle never reaches.
+ */
+@Composable
+private fun LiveSpeedometer(drive: LiveDrive?, maxKmh: Float, modifier: Modifier) {
+    val smoother = remember { SpeedSmoother() }
+    var shownKmh by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(drive?.lastFixTime, drive?.speedMetersPerSecond) {
+        smoother.onReading(drive?.speedMetersPerSecond, System.currentTimeMillis())
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            withFrameMillis { shownKmh = smoother.step(System.currentTimeMillis())?.let { (it * 3.6).toFloat() } }
+        }
+    }
+    val kmh = shownKmh
+    Speedometer(
+        kmh = kmh ?: 0f,
+        maxKmh = maxKmh,
+        accent = DashRed,
+        face = DashText,
+        redlineKmh = maxKmh * 0.75f,
+        modifier = modifier,
+    ) { dial ->
+        val digits = with(LocalDensity.current) { (dial * 0.2f).toSp() }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                if (kmh != null) kmh.roundToInt().toString() else "–",
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontSize = digits,
+                    lineHeight = digits,
+                    fontWeight = FontWeight.Bold,
+                ).tabular(),
+                color = DashText,
+                maxLines = 1,
+            )
+            Text("KM/H", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 3.sp), color = DashMuted)
         }
     }
 }

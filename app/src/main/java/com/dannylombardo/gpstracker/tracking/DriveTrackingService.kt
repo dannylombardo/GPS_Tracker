@@ -32,6 +32,8 @@ import com.google.android.gms.location.Priority
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -80,6 +82,7 @@ class DriveTrackingService : LifecycleService() {
     private var notifiedAt = 0L
     private var tripStartTime = 0L
     private var recentSpeeds: List<Pair<Long, Float>> = emptyList()
+    private var locationActive = false
 
     // Serialises database writes so a trip is never finished or deleted while a point is being added.
     private val writeLock = Mutex()
@@ -94,6 +97,12 @@ class DriveTrackingService : LifecycleService() {
         super.onCreate()
         repository = TripRepository.get(this)
         locationClient = LocationServices.getFusedLocationProviderClient(this)
+        // Speed GPS up while the live dash is open, and back down when it closes.
+        lifecycleScope.launch {
+            DriveState.dashViewers.map { it > 0 }.distinctUntilChanged().collect {
+                if (locationActive && !ending) startLocationUpdates()
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -253,12 +262,22 @@ class DriveTrackingService : LifecycleService() {
     @SuppressLint("MissingPermission")
     private fun startLocationUpdates(): Boolean {
         if (!Permissions.hasLocation(this)) return false
-        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, LOCATION_INTERVAL_MS)
-            .setMinUpdateIntervalMillis(LOCATION_MIN_INTERVAL_MS)
-            .setMinUpdateDistanceMeters(LOCATION_MIN_DISTANCE_M)
-            .build()
+        val dashOpen = DriveState.dashViewers.value > 0
+        val request = if (dashOpen) {
+            LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, DASH_LOCATION_INTERVAL_MS)
+                .setMinUpdateIntervalMillis(DASH_LOCATION_INTERVAL_MS / 2)
+                .setMinUpdateDistanceMeters(0f)
+                .build()
+        } else {
+            LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, LOCATION_INTERVAL_MS)
+                .setMinUpdateIntervalMillis(LOCATION_MIN_INTERVAL_MS)
+                .setMinUpdateDistanceMeters(LOCATION_MIN_DISTANCE_M)
+                .build()
+        }
         return try {
+            // Asking again with the same callback replaces the earlier request.
             locationClient.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
+            locationActive = true
             true
         } catch (e: SecurityException) {
             Log.w(TAG, "Location permission missing", e)
@@ -286,7 +305,19 @@ class DriveTrackingService : LifecycleService() {
     private fun recordFix(fix: Fix) {
         val id = tripId ?: return
         val currentTracker = tracker ?: return
-        if (!currentTracker.add(fix)) return
+        val counted = currentTracker.add(fix)
+        // The live dash wants every usable reading, including the short hops the
+        // distance counter skips (slow traffic, pulling up to a stop), so its speed
+        // never sticks at an old value.
+        if (fix.accuracyMeters == null || fix.accuracyMeters <= LIVE_MAX_ACCURACY_M) {
+            recentSpeeds = LiveDrive.trimmed(
+                recentSpeeds + listOfNotNull(fix.speedMetersPerSecond?.let { fix.timeMillis to it }),
+                fix.timeMillis,
+            )
+            publishLive(fix.speedMetersPerSecond?.toDouble(), fix.timeMillis)
+            updateNotification(force = false)
+        }
+        if (!counted) return
 
         val distance = currentTracker.distanceMeters
         val topSpeed = currentTracker.topSpeedMetersPerSecond
@@ -307,12 +338,6 @@ class DriveTrackingService : LifecycleService() {
                 }
             }
         }
-        recentSpeeds = LiveDrive.trimmed(
-            recentSpeeds + listOfNotNull(fix.speedMetersPerSecond?.let { fix.timeMillis to it }),
-            fix.timeMillis,
-        )
-        publishLive(fix.speedMetersPerSecond?.toDouble(), fix.timeMillis)
-        updateNotification(force = false)
     }
 
     /** Shares the drive's numbers with the live screen. */
@@ -341,6 +366,7 @@ class DriveTrackingService : LifecycleService() {
         ending = true
         startJob?.join()
         locationClient.removeLocationUpdates(locationCallback)
+        locationActive = false
         probeJob?.cancel()
         probeJob = null
         probe = null
@@ -409,6 +435,7 @@ class DriveTrackingService : LifecycleService() {
 
     override fun onDestroy() {
         locationClient.removeLocationUpdates(locationCallback)
+        locationActive = false
         DriveState.isServiceRunning = false
         DriveState.setActiveTrip(null)
         DriveState.setLive(null)
@@ -504,6 +531,8 @@ class DriveTrackingService : LifecycleService() {
         private const val LOCATION_INTERVAL_MS = 5_000L
         private const val LOCATION_MIN_INTERVAL_MS = 2_000L
         private const val LOCATION_MIN_DISTANCE_M = 10f
+        private const val DASH_LOCATION_INTERVAL_MS = 1_000L
+        private const val LIVE_MAX_ACCURACY_M = 50f
 
         const val MIN_TRIP_METERS = 500.0
         private const val EXIT_GRACE_MS = 3 * 60_000L
