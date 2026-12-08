@@ -38,6 +38,12 @@
             android:exported="false"
             android:foregroundServiceType="location" />
 
+        <!-- Racing sessions: high-rate GPS only while you have one on. -->
+        <service
+            android:name=".racing.RacingService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
         <receiver
             android:name=".tracking.ActivityTransitionReceiver"
             android:exported="false" />

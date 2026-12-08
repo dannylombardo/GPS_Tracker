@@ -11,6 +11,7 @@ import android.util.JsonWriter
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.dannylombardo.gpstracker.data.AppDatabase
+import com.dannylombardo.gpstracker.racing.RacingDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.InputStreamReader
@@ -27,6 +28,7 @@ object Backup {
 
     private val mainTables = listOf("cars", "trips", "route_points", "fuel_ups")
     private val garageTables = listOf("car_specs", "maintenance_items", "maintenance_logs", "places", "drive_insights")
+    private val racingTables = listOf("race_runs", "tracks", "lap_sessions", "laps")
 
     data class Result(val drives: Int, val fillUps: Int, val cars: Int)
 
@@ -44,6 +46,8 @@ object Backup {
             writeTables(json, main, mainTables, counts)
             json.name("garage")
             writeTables(json, garage, garageTables, counts)
+            json.name("racing")
+            writeTables(json, RacingDatabase.get(context), racingTables, counts)
             json.name("prefs")
             json.beginObject()
             GaragePrefs.export(context).forEach { (k, v) ->
@@ -98,11 +102,13 @@ object Backup {
     suspend fun restore(context: Context, uri: Uri): Result = withContext(Dispatchers.IO) {
         val main = AppDatabase.get(context).openHelper.writableDatabase
         val garage = GarageDatabase.get(context).openHelper.writableDatabase
+        val racing = RacingDatabase.get(context).openHelper.writableDatabase
         val input = context.contentResolver.openInputStream(uri) ?: error("Couldn't open the file")
         val counts = mutableMapOf<String, Int>()
         val prefs = mutableMapOf<String, Any?>()
         main.beginTransaction()
         garage.beginTransaction()
+        racing.beginTransaction()
         try {
             JsonReader(InputStreamReader(input.buffered(), Charsets.UTF_8)).use { json ->
                 json.beginObject()
@@ -113,6 +119,8 @@ object Backup {
                     when (json.nextName()) {
                         "main" -> streamTables(json, main, mainTables, counts)
                         "garage" -> streamTables(json, garage, garageTables, counts)
+                        // Backups from before the Racing tab simply leave racing data as it is.
+                        "racing" -> streamTables(json, racing, racingTables, counts)
                         "prefs" -> {
                             json.beginObject()
                             while (json.hasNext()) prefs[json.nextName()] = readValue(json)
@@ -126,7 +134,9 @@ object Backup {
             require("trips" in counts && "cars" in counts) { "The backup is missing its drives" }
             main.setTransactionSuccessful()
             garage.setTransactionSuccessful()
+            racing.setTransactionSuccessful()
         } finally {
+            racing.endTransaction()
             garage.endTransaction()
             main.endTransaction()
         }
@@ -134,6 +144,7 @@ object Backup {
         // Let every open screen know the tables changed underneath it.
         AppDatabase.get(context).invalidationTracker.refreshVersionsAsync()
         GarageDatabase.get(context).invalidationTracker.refreshVersionsAsync()
+        RacingDatabase.get(context).invalidationTracker.refreshVersionsAsync()
         Result(counts["trips"] ?: 0, counts["fuel_ups"] ?: 0, counts["cars"] ?: 0)
     }
 
