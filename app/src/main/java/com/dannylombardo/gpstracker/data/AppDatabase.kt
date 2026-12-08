@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [Trip::class, RoutePoint::class, FuelUp::class, Car::class], version = 8, exportSchema = true)
+@Database(entities = [Trip::class, RoutePoint::class, FuelUp::class, Car::class], version = 9, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun tripDao(): TripDao
 
@@ -90,6 +90,22 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Before "Not my car" existed, "Someone else" was used for drives that weren't in
+         * your car at all. Those older drives become "Not my car" so they stop counting
+         * towards the car; "Someone else" drives from [NOT_MY_CAR_CUTOFF] on keep counting.
+         */
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "UPDATE trips SET notMyCar = 1 WHERE isMine = 0 AND notMyCar = 0 AND startTime < $NOT_MY_CAR_CUTOFF",
+                )
+            }
+        }
+
+        /** 8 Dec 2026, 18:47 UTC: when "Someone else" started meaning someone else in your car. */
+        const val NOT_MY_CAR_CUTOFF = 1796755620000L
+
         /** A fresh install starts with one car, ready to rename. */
         private val seedFirstCar = object : RoomDatabase.Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
@@ -107,7 +123,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "gps_tracker.db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                     .addCallback(seedFirstCar)
                     .build().also { instance = it }
             }
