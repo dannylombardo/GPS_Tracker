@@ -255,7 +255,7 @@ private fun WeekCard(
                 HeroArrow(Icons.Rounded.ChevronRight, "Next week", enabled = !isCurrentWeek, onClick = onNext)
             }
 
-            CountingKm(week.distanceMeters, color = onHero)
+            CountingKm(week.distanceMeters, color = onHero, once = "week")
 
             val today = LocalDate.now()
             WeekBars(

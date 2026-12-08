@@ -267,6 +267,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _wallpaperColors = MutableStateFlow(AppearancePrefs.wallpaperColors(application))
     val wallpaperColors: StateFlow<Boolean> = _wallpaperColors.asStateFlow()
 
+    /** Whether kilometre totals count up from zero (the main page only on opening the app). */
+    private val _countUp = MutableStateFlow(AppearancePrefs.countUp(application))
+    val countUp: StateFlow<Boolean> = _countUp.asStateFlow()
+
     private val _stationSpotting = MutableStateFlow(TrackingPrefs.isStationSpottingEnabled(application))
     val stationSpotting: StateFlow<Boolean> = _stationSpotting.asStateFlow()
 
@@ -592,6 +596,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setWallpaperColors(on: Boolean) {
         AppearancePrefs.setWallpaperColors(app, on)
         _wallpaperColors.value = on
+    }
+
+    fun setCountUp(on: Boolean) {
+        AppearancePrefs.setCountUp(app, on)
+        _countUp.value = on
     }
 
     fun setStationSpotting(enabled: Boolean) {

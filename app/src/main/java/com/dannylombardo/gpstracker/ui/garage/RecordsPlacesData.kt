@@ -143,7 +143,7 @@ private fun RecordRow(
 }
 
 @Composable
-private fun BadgeCard(badge: Records.Badge, modifier: Modifier) {
+internal fun BadgeCard(badge: Records.Badge, modifier: Modifier) {
     val color = when (badge.icon) {
         Records.BadgeIcon.SPEED, Records.BadgeIcon.FIRE -> MaterialTheme.apple.red
         Records.BadgeIcon.MOON -> MaterialTheme.apple.indigo
