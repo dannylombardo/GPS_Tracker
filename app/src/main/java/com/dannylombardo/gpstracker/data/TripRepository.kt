@@ -23,7 +23,8 @@ class TripRepository(private val dao: TripDao) {
         dao.updateProgress(point.tripId, distanceMeters, topSpeedMetersPerSecond)
     }
 
-    suspend fun setDriver(tripId: Long, isMine: Boolean) = dao.setDriver(tripId, isMine)
+    suspend fun setDriver(tripId: Long, driver: Driver) =
+        dao.setDriver(tripId, isMine = driver == Driver.ME, notMyCar = driver == Driver.NOT_MY_CAR)
 
     suspend fun setCar(tripId: Long, carId: Long) = dao.setCar(tripId, carId)
 

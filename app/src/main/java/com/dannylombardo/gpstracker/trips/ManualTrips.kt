@@ -1,5 +1,6 @@
 package com.dannylombardo.gpstracker.trips
 
+import com.dannylombardo.gpstracker.data.Driver
 import com.dannylombardo.gpstracker.data.Trip
 
 /** Turns what was typed into the "Add trip" sheet into a drive, and back again for editing. */
@@ -16,7 +17,7 @@ object ManualTrips {
         val distanceMeters: Double,
         val route: PlannedRoute?,
         val roundTrip: Boolean,
-        val isMine: Boolean,
+        val driver: Driver,
         val carId: Long?,
     )
 
@@ -41,12 +42,11 @@ object ManualTrips {
     /** The drive to save; [existing] keeps its id, car history and bin state when editing. */
     fun toTrip(form: Form, existing: Trip? = null): Trip {
         val base = existing ?: Trip(startTime = form.startTime)
-        return base.copy(
+        return base.withDriver(form.driver).copy(
             startTime = form.startTime,
             endTime = form.startTime + durationMillis(form.distanceMeters, form.route),
             distanceMeters = form.distanceMeters,
             topSpeedMetersPerSecond = null,
-            isMine = form.isMine,
             carId = form.carId ?: base.carId,
             isManual = true,
             fromPlace = form.from?.name,

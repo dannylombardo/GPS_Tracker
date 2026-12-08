@@ -8,6 +8,7 @@ import com.dannylombardo.gpstracker.data.CarRepository
 import com.dannylombardo.gpstracker.data.CarStats
 import com.dannylombardo.gpstracker.data.DailySummary
 import com.dannylombardo.gpstracker.data.DriveHistory
+import com.dannylombardo.gpstracker.data.Driver
 import com.dannylombardo.gpstracker.data.FuelEconomy
 import com.dannylombardo.gpstracker.data.FuelUp
 import com.dannylombardo.gpstracker.data.FuelHistory
@@ -331,9 +332,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun isCurrentWeek(start: LocalDate) = start >= currentWeekStart()
 
-    fun setDriver(tripId: Long, isMine: Boolean) {
+    fun setDriver(tripId: Long, driver: Driver) {
         DriverCheck.dismiss(app, tripId)
-        viewModelScope.launch { repository.setDriver(tripId, isMine) }
+        viewModelScope.launch { repository.setDriver(tripId, driver) }
     }
 
     fun openTrip(tripId: Long) {

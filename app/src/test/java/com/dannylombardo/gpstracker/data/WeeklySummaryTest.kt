@@ -64,6 +64,21 @@ class WeeklySummaryTest {
     }
 
     @Test
+    fun drivesNotInYourCarCountTowardsNothing() {
+        val trips = listOf(
+            trip(1, LocalDateTime.of(2026, 9, 28, 8, 0), minutes = 30, km = 30.0, isMine = true),
+            trip(2, LocalDateTime.of(2026, 9, 29, 8, 0), minutes = 30, km = 40.0, topKmh = 150.0, isMine = true)
+                .withDriver(Driver.NOT_MY_CAR),
+        )
+        val week = WeeklySummary.of(trips, weekStart, zone)
+
+        assertEquals(30_000.0, week.distanceMeters, 0.01)
+        assertEquals(1, week.driveCount)
+        assertEquals(0, week.otherDriverCount)
+        assertEquals(0, week.unansweredCount)
+    }
+
+    @Test
     fun emptyWeekHasNoSpeeds() {
         val week = WeeklySummary.of(emptyList(), weekStart, zone)
         assertEquals(0.0, week.distanceMeters, 0.0)

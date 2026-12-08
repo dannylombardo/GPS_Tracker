@@ -28,7 +28,7 @@ data class EveryoneWeek(
     companion object {
         /** From a [WeeklySummary] of every car, whose trips already hold the week's drives, yours or not. */
         fun of(week: WeeklySummary, cars: List<Car>, zone: java.time.ZoneId): EveryoneWeek {
-            val trips = week.trips.filter { it.endTime != null }
+            val trips = week.trips.filter { it.endTime != null && it.countsForCar }
             val (mine, others) = trips.partition { it.countsAsMine }
             val daily = MutableList(7) { 0.0 }
             trips.forEach { trip ->

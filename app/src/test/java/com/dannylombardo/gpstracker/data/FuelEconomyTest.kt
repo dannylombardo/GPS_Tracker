@@ -68,6 +68,15 @@ class FuelEconomyTest {
     }
 
     @Test
+    fun drivesNotInTheCarAreLeftOut() {
+        val summary = FuelEconomy.summarise(
+            listOf(fill(1, 0, 40.0), fill(2, 10, 20.0)),
+            listOf(drive(1, 1, 250.0), drive(2, 2, 300.0).withDriver(Driver.NOT_MY_CAR)),
+        )
+        assertEquals(8.0, summary.averageLitresPer100Km!!, 1e-9)
+    }
+
+    @Test
     fun binnedDrivesAreLeftOut() {
         val summary = FuelEconomy.summarise(
             listOf(fill(1, 0, 40.0), fill(2, 10, 20.0)),

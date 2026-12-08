@@ -24,6 +24,7 @@ class EveryoneWeekTest {
             trip(2, 0, 5.0, isMine = null, carId = 2),
             trip(3, 2, 20.0, isMine = false, carId = 1),
             trip(4, 6, 8.0, isMine = false, carId = 2),
+            trip(5, 3, 70.0, isMine = true, carId = 1).withDriver(Driver.NOT_MY_CAR),
         )
         val week = WeeklySummary.of(trips, weekStart, zone)
         val everyone = EveryoneWeek.of(week, listOf(civic, truck), zone)

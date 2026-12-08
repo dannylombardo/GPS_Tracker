@@ -9,6 +9,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.dannylombardo.gpstracker.GpsTrackerApp
 import com.dannylombardo.gpstracker.R
+import com.dannylombardo.gpstracker.data.Driver
 import com.dannylombardo.gpstracker.data.TripRepository
 import com.dannylombardo.gpstracker.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
@@ -23,7 +24,7 @@ import java.util.Locale
 object DriverCheck {
     internal const val ACTION_ANSWER = "com.dannylombardo.gpstracker.action.DRIVER_ANSWER"
     internal const val EXTRA_TRIP_ID = "tripId"
-    internal const val EXTRA_IS_MINE = "isMine"
+    internal const val EXTRA_DRIVER = "driver"
 
     // Leaves room below for the tracking notification's id.
     private const val NOTIFICATION_ID_BASE = 1_000
@@ -46,8 +47,9 @@ object DriverCheck {
                 String.format(Locale.getDefault(), "Drive of %.1f km just ended", distanceMeters / 1000),
             )
             .setContentIntent(openDrive)
-            .addAction(0, "Me", answerIntent(context, tripId, isMine = true))
-            .addAction(0, "Someone else", answerIntent(context, tripId, isMine = false))
+            .addAction(0, Driver.ME.label, answerIntent(context, tripId, Driver.ME))
+            .addAction(0, Driver.SOMEONE_ELSE.label, answerIntent(context, tripId, Driver.SOMEONE_ELSE))
+            .addAction(0, Driver.NOT_MY_CAR.label, answerIntent(context, tripId, Driver.NOT_MY_CAR))
             .setAutoCancel(true)
             .build()
         NotificationManagerCompat.from(context).notify(notificationId(tripId), notification)
@@ -57,15 +59,15 @@ object DriverCheck {
         NotificationManagerCompat.from(context).cancel(notificationId(tripId))
     }
 
-    private fun answerIntent(context: Context, tripId: Long, isMine: Boolean): PendingIntent =
+    private fun answerIntent(context: Context, tripId: Long, driver: Driver): PendingIntent =
         PendingIntent.getBroadcast(
             context,
-            // Unique per trip and answer, so the two buttons don't overwrite each other's extras.
-            notificationId(tripId) * 2 + if (isMine) 1 else 0,
+            // Unique per trip and answer, so the buttons don't overwrite each other's extras.
+            notificationId(tripId) * 3 + driver.ordinal,
             Intent(context, DriverAnswerReceiver::class.java)
                 .setAction(ACTION_ANSWER)
                 .putExtra(EXTRA_TRIP_ID, tripId)
-                .putExtra(EXTRA_IS_MINE, isMine),
+                .putExtra(EXTRA_DRIVER, driver.name),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 }
@@ -76,13 +78,14 @@ class DriverAnswerReceiver : BroadcastReceiver() {
         if (intent.action != DriverCheck.ACTION_ANSWER) return
         val tripId = intent.getLongExtra(DriverCheck.EXTRA_TRIP_ID, -1)
         if (tripId < 0) return
-        val isMine = intent.getBooleanExtra(DriverCheck.EXTRA_IS_MINE, true)
+        val driver = intent.getStringExtra(DriverCheck.EXTRA_DRIVER)
+            ?.let { name -> Driver.entries.firstOrNull { it.name == name } } ?: Driver.ME
         DriverCheck.dismiss(context, tripId)
 
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                TripRepository.get(context.applicationContext).setDriver(tripId, isMine)
+                TripRepository.get(context.applicationContext).setDriver(tripId, driver)
             } finally {
                 pending.finish()
             }

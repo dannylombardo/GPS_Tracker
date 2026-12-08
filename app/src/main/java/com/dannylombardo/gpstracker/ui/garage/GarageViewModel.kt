@@ -134,7 +134,7 @@ class GarageViewModel(application: Application) : AndroidViewModel(application) 
     ) { (cars, id, specs), trips, fuelUps, items, logs ->
         val car = cars.firstOrNull { it.id == id } ?: return@combine null
         val spec = specs.firstOrNull { it.carId == car.id }
-        val carTrips = trips.filter { it.carId == car.id }
+        val carTrips = trips.filter { it.carId == car.id && it.countsForCar }
         val economy = FuelEconomy.summarise(fuelUps.filter { it.carId == car.id }, carTrips)
         val now = System.currentTimeMillis()
         CarGarage(
