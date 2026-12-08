@@ -55,7 +55,7 @@ internal fun EveryoneCard(everyone: EveryoneWeek, showCars: Boolean, todayIndex:
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    CountingKm(everyone.totalMeters, style = MaterialTheme.typography.displaySmall)
+                    CountingKm(everyone.totalMeters, style = MaterialTheme.typography.displaySmall, once = "everyone")
                 }
                 Text(
                     if (everyone.driveCount == 1) "1 drive" else "${everyone.driveCount} drives",

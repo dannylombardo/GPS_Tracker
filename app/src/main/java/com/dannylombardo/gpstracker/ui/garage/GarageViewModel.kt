@@ -77,6 +77,7 @@ data class CarGarage(
     val range: FuelPlan.Range?,
     val maintenance: List<Maintenance.Status>,
     val maintenanceSpent: Double,
+    val mileage: com.dannylombardo.gpstracker.garage.Mileage.Summary,
 )
 
 /** A drive with its score, for the driving score page. */
@@ -147,6 +148,7 @@ class GarageViewModel(application: Application) : AndroidViewModel(application) 
             range = FuelPlan.range(spec?.fuelTankLitres, economy.averageLitresPer100Km, economy.distanceSinceLastFullMeters?.div(1000)),
             maintenance = Maintenance.statuses(items.filter { it.carId == car.id }, trips, now, zone),
             maintenanceSpent = logs.filter { it.carId == car.id }.sumOf { it.cost ?: 0.0 },
+            mileage = com.dannylombardo.gpstracker.garage.Mileage.of(carTrips, zone, LocalDate.now(zone)),
         )
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -202,6 +204,11 @@ class GarageViewModel(application: Application) : AndroidViewModel(application) 
     val badges: StateFlow<List<Records.Badge>> = combine(allTrips, insightMap, allFuelUps, logs, bests) { trips, insights, fuelUps, logs, bests ->
         if (bests == null) emptyList() else Records.badges(trips, insights, fuelUps, logs.size, bests, zone)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** All-time fun facts for the Stats tab. */
+    val funStats: StateFlow<com.dannylombardo.gpstracker.garage.FunStats.Summary?> = combine(allTrips, allFuelUps) { trips, fuelUps ->
+        com.dannylombardo.gpstracker.garage.FunStats.of(trips, fuelUps, zone)
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val places: StateFlow<Places.Summary?> = combine(allTrips, insightMap, savedPlaces) { trips, insights, saved ->
         Places.summarise(trips.filter { it.countsAsMine }, insights, saved, zone)

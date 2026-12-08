@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -141,17 +142,46 @@ internal fun HeroStat(label: String, value: String, color: Color, modifier: Modi
     }
 }
 
-/** Kilometres in big type that count up to their value, like a fitness app's rings. */
+/** Whether kilometre totals count up from zero (Settings > Count up kilometres). */
+internal val LocalCountUp = staticCompositionLocalOf { true }
+
+/**
+ * Which one-time count-ups have already played since the app was opened. Kept for the
+ * life of the app's process, so the main page counts up when you open the app but not
+ * every time you come back to it from a drive, a day or another tab.
+ */
+internal object CountUpOnce {
+    val played: MutableSet<String> = mutableSetOf()
+}
+
+/**
+ * Kilometres in big type that count up to their value, like a fitness app's rings.
+ * With [once] set, it counts up from zero only the first time it shows after the app
+ * opens; after that it starts at its value and only rolls to a new one when it changes
+ * (another week, another car). With count-up turned off in Settings it never animates.
+ */
 @Composable
 internal fun CountingKm(
     meters: Double,
     color: Color = MaterialTheme.colorScheme.onSurface,
     style: TextStyle = MaterialTheme.typography.displayLarge,
     modifier: Modifier = Modifier,
+    once: String? = null,
 ) {
-    val shown = remember { Animatable(0f) }
-    LaunchedEffect(meters) {
-        shown.animateTo((meters / 1000).toFloat(), tween(durationMillis = 900, easing = FastOutSlowInEasing))
+    val enabled = LocalCountUp.current
+    val target = (meters / 1000).toFloat()
+    val shown = remember {
+        val intro = enabled && (once == null || once !in CountUpOnce.played)
+        Animatable(if (intro) 0f else target)
+    }
+    LaunchedEffect(target, enabled) {
+        if (!enabled) {
+            shown.snapTo(target)
+            return@LaunchedEffect
+        }
+        // Marked as it starts, so leaving mid-count doesn't replay it next time.
+        if (once != null && target > 0f) CountUpOnce.played += once
+        shown.animateTo(target, tween(durationMillis = 900, easing = FastOutSlowInEasing))
     }
     BigNumber(String.format(Locale.getDefault(), "%.1f", shown.value), "km", color = color, style = style, modifier = modifier)
 }
