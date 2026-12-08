@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -180,7 +181,10 @@ private fun Drum(digit: String, background: Color, color: Color) {
 
 /**
  * A sports-car speedometer: a 270° dial with ticks every 20 km/h, a red line above
- * [redlineKmh], and a needle. Draws in whatever colours it's given.
+ * [redlineKmh], and a needle that only sweeps the outer ring, so the middle of the
+ * dial stays clear for [content] (the digital speed). [kmh] is drawn as given: the
+ * caller smooths it. [content] gets the dial's size so it can scale its text to fit
+ * the clear middle.
  */
 @Composable
 internal fun Speedometer(
@@ -190,11 +194,9 @@ internal fun Speedometer(
     accent: Color,
     face: Color,
     redlineKmh: Float = maxKmh * 0.8f,
-    content: @Composable () -> Unit = {},
+    content: @Composable (dial: Dp) -> Unit = {},
 ) {
-    val shown = remember { Animatable(0f) }
-    LaunchedEffect(kmh) { shown.animateTo(kmh.coerceIn(0f, maxKmh), tween(600, easing = FastOutSlowInEasing)) }
-    Box(modifier, contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val start = 135f
             val sweep = 270f
@@ -207,7 +209,7 @@ internal fun Speedometer(
             drawArc(face.copy(alpha = 0.14f), start, sweep, false, topLeft, arc, style = Stroke(stroke, cap = StrokeCap.Round))
             val redStart = start + sweep * (redlineKmh / maxKmh)
             drawArc(accent.copy(alpha = 0.35f), redStart, start + sweep - redStart, false, topLeft, arc, style = Stroke(stroke, cap = StrokeCap.Round))
-            val value = shown.value / maxKmh
+            val value = kmh.coerceIn(0f, maxKmh) / maxKmh
             drawArc(
                 Brush.sweepGradient(listOf(accent.copy(alpha = 0.4f), accent), center),
                 start,
@@ -218,32 +220,49 @@ internal fun Speedometer(
                 style = Stroke(stroke, cap = StrokeCap.Round),
             )
             // Ticks every 10 km/h, longer every 20.
+            val tickOuter = radius - stroke * 1.4f
             var tick = 0f
             while (tick <= maxKmh + 0.1f) {
                 val angle = Math.toRadians((start + sweep * tick / maxKmh).toDouble())
                 val major = (tick % 20f) == 0f
-                val outer = radius - stroke * 1.4f
-                val inner = outer - if (major) stroke * 1.6f else stroke * 0.8f
+                val inner = tickOuter - if (major) stroke * 1.6f else stroke * 0.8f
                 drawLine(
                     if (tick >= redlineKmh) accent else face.copy(alpha = if (major) 0.8f else 0.4f),
                     Offset(center.x + cos(angle).toFloat() * inner, center.y + sin(angle).toFloat() * inner),
-                    Offset(center.x + cos(angle).toFloat() * outer, center.y + sin(angle).toFloat() * outer),
+                    Offset(center.x + cos(angle).toFloat() * tickOuter, center.y + sin(angle).toFloat() * tickOuter),
                     strokeWidth = if (major) stroke * 0.35f else stroke * 0.2f,
                     cap = StrokeCap.Round,
                 )
                 tick += 10f
             }
-            // The needle.
+            // The needle: a pointer across the tick ring that stops well short of the
+            // middle, so it never crosses the digital speed.
             val needleAngle = Math.toRadians((start + sweep * value).toDouble())
-            val tip = Offset(center.x + cos(needleAngle).toFloat() * (radius - stroke * 3.4f), center.y + sin(needleAngle).toFloat() * (radius - stroke * 3.4f))
-            val back = Offset(center.x - cos(needleAngle).toFloat() * stroke * 1.5f, center.y - sin(needleAngle).toFloat() * stroke * 1.5f)
-            drawLine(accent, back, tip, strokeWidth = stroke * 0.4f, cap = StrokeCap.Round)
-            drawCircle(face, stroke * 0.9f, center)
-            drawCircle(accent, stroke * 0.45f, center)
+            val dx = cos(needleAngle).toFloat()
+            val dy = sin(needleAngle).toFloat()
+            val tail = radius * NEEDLE_INNER
+            val tip = tickOuter + stroke * 0.3f
+            drawLine(
+                accent.copy(alpha = 0.25f),
+                Offset(center.x + dx * tail, center.y + dy * tail),
+                Offset(center.x + dx * tip, center.y + dy * tip),
+                strokeWidth = stroke * 1.1f,
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                accent,
+                Offset(center.x + dx * tail, center.y + dy * tail),
+                Offset(center.x + dx * tip, center.y + dy * tip),
+                strokeWidth = stroke * 0.45f,
+                cap = StrokeCap.Round,
+            )
         }
-        content()
+        content(minOf(maxWidth, maxHeight))
     }
 }
+
+/** Where the needle starts, as a share of the dial's radius; the middle inside it is the readout's. */
+private const val NEEDLE_INNER = 0.68f
 
 /** A little line of speeds (m/s), oldest on the left, for the live screen. */
 @Composable
