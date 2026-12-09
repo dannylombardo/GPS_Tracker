@@ -285,6 +285,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _stationSpotting = MutableStateFlow(TrackingPrefs.isStationSpottingEnabled(application))
     val stationSpotting: StateFlow<Boolean> = _stationSpotting.asStateFlow()
 
+    private val _carBluetooth = MutableStateFlow(TrackingPrefs.isCarBluetoothEnabled(application))
+    val carBluetooth: StateFlow<Boolean> = _carBluetooth.asStateFlow()
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val activeTrip: StateFlow<Trip?> = DriveState.activeTripId
         .flatMapLatest { id -> if (id == null) flowOf(null) else repository.observeTrip(id) }
@@ -636,6 +639,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setStationSpotting(enabled: Boolean) {
         TrackingPrefs.setStationSpottingEnabled(app, enabled)
         _stationSpotting.value = enabled
+    }
+
+    fun setCarBluetooth(enabled: Boolean) {
+        TrackingPrefs.setCarBluetoothEnabled(app, enabled)
+        _carBluetooth.value = enabled
     }
 
     private fun currentWeekStart() = WeeklySummary.weekStartOf(LocalDate.now())

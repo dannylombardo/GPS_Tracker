@@ -11,6 +11,7 @@ object TrackingPrefs {
     private const val KEY_ACTIVE_CAR = "active_car"
     private const val KEY_VIEWED_CAR = "viewed_car"
     private const val KEY_FALSE_START_AT = "false_start_at"
+    private const val KEY_CAR_BLUETOOTH = "car_bluetooth"
 
     fun isAutoTrackEnabled(context: Context): Boolean =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(KEY_AUTO_TRACK, false)
@@ -25,6 +26,14 @@ object TrackingPrefs {
 
     fun setStationSpottingEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit { putBoolean(KEY_SPOT_STATIONS, enabled) }
+    }
+
+    /** On unless turned off: the car's Bluetooth connecting starts a GPS check for a drive. */
+    fun isCarBluetoothEnabled(context: Context): Boolean =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(KEY_CAR_BLUETOOTH, true)
+
+    fun setCarBluetoothEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit { putBoolean(KEY_CAR_BLUETOOTH, enabled) }
     }
 
     /** The car new drives go to, or null if none was picked yet. */

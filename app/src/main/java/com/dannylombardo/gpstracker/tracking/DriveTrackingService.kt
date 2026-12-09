@@ -53,8 +53,10 @@ import java.util.Locale
  * GPS goes straight back off. Drives started by hand skip the check.
  *
  * A drive ends when:
- * - Android reports we left the vehicle, and we haven't got back in within [EXIT_GRACE_MS]
- *   (so a long red light or a drive-through doesn't split a trip), or
+ * - Android reports we left the vehicle, or the car's Bluetooth drops, we haven't got back
+ *   in within [EXIT_GRACE_MS] (so a long red light or a drive-through doesn't split a trip),
+ *   and GPS agrees the car stopped (see [DriveExit]). A passenger's phone taking over the
+ *   car's Bluetooth mid-drive therefore doesn't end it, or
  * - the car hasn't moved for [STATIONARY_TIMEOUT_MS], in case the exit event never comes, or
  * - the drive is ended by hand.
  *
@@ -123,13 +125,26 @@ class DriveTrackingService : LifecycleService() {
             null -> onVehicleEntered(DriveTrigger.ACTIVITY)
             ACTION_START -> onVehicleEntered(DriveTrigger.fromName(intent.getStringExtra(EXTRA_TRIGGER)))
             ACTION_VEHICLE_EXIT -> {
+                val fromBluetooth = intent.getBooleanExtra(EXTRA_FROM_BLUETOOTH, false)
                 if (probe != null && tripId == null && startJob == null) {
-                    // Left the "vehicle" before GPS saw any driving: a false start.
-                    falseStart()
+                    // Left the "vehicle" before GPS saw any driving: a false start. A Bluetooth
+                    // drop isn't proof (a passenger's phone may have taken over), so GPS keeps
+                    // checking until its own time limit instead.
+                    if (!fromBluetooth) falseStart()
                 } else if (exitJob == null) {
+                    val signalAt = System.currentTimeMillis()
                     exitJob = lifecycleScope.launch {
                         delay(EXIT_GRACE_MS)
-                        requestEnd()
+                        val lastDriving = tracker?.lastDrivingMillis
+                        exitJob = null
+                        if (lastDriving == null || DriveExit.shouldEnd(signalAt, lastDriving)) {
+                            // A confirmed Bluetooth drop marks exactly when the drive ended.
+                            requestEnd(endAt = if (fromBluetooth) maxOf(signalAt, lastDriving ?: 0L) else null)
+                        } else {
+                            // GPS shows the car kept driving: the signal was false. The drive
+                            // ends later when we really get out, or the car stays parked.
+                            Log.i(TAG, "Ignored exit signal (bluetooth=$fromBluetooth): still driving")
+                        }
                     }
                 }
             }
@@ -361,11 +376,12 @@ class DriveTrackingService : LifecycleService() {
         )
     }
 
-    private fun requestEnd() {
-        lifecycleScope.launch { endTrip() }
+    private fun requestEnd(endAt: Long? = null) {
+        lifecycleScope.launch { endTrip(endAt) }
     }
 
-    private suspend fun endTrip() {
+    /** [endAt] is a known end time (a confirmed Bluetooth drop); otherwise it's where the car last moved. */
+    private suspend fun endTrip(endAt: Long? = null) {
         if (ending) return
         ending = true
         startJob?.join()
@@ -385,7 +401,7 @@ class DriveTrackingService : LifecycleService() {
         if (id != null) {
             // The drive ends where the car last moved, not minutes later when we noticed.
             val (kept, route) = writeLock.withLock {
-                repository.finishRecordedTrip(id, distance, topSpeed, MIN_TRIP_METERS, System.currentTimeMillis())
+                repository.finishRecordedTrip(id, distance, topSpeed, MIN_TRIP_METERS, System.currentTimeMillis(), endAt)
             }
             if (kept) DriverCheck.ask(this, id, distance)
             DriveState.setLive(null)
@@ -530,6 +546,7 @@ class DriveTrackingService : LifecycleService() {
         private const val ACTION_VEHICLE_EXIT = "com.dannylombardo.gpstracker.action.VEHICLE_EXIT"
         private const val ACTION_STOP = "com.dannylombardo.gpstracker.action.STOP_DRIVE"
         private const val EXTRA_TRIGGER = "trigger"
+        private const val EXTRA_FROM_BLUETOOTH = "from_bluetooth"
 
         private const val LOCATION_INTERVAL_MS = 5_000L
         private const val LOCATION_MIN_INTERVAL_MS = 2_000L
@@ -548,19 +565,26 @@ class DriveTrackingService : LifecycleService() {
 
         fun vehicleEntered(context: Context, trigger: DriveTrigger) = send(context, ACTION_START, trigger)
 
-        fun vehicleExited(context: Context) = send(context, ACTION_VEHICLE_EXIT)
+        fun vehicleExited(context: Context, fromBluetooth: Boolean = false) =
+            send(context, ACTION_VEHICLE_EXIT, extras = { putExtra(EXTRA_FROM_BLUETOOTH, fromBluetooth) })
 
         fun startManually(context: Context) = send(context, ACTION_START, DriveTrigger.MANUAL)
 
         fun stopManually(context: Context) = send(context, ACTION_STOP)
 
-        private fun send(context: Context, action: String, trigger: DriveTrigger? = null) {
+        private fun send(
+            context: Context,
+            action: String,
+            trigger: DriveTrigger? = null,
+            extras: Intent.() -> Unit = {},
+        ) {
             try {
                 ContextCompat.startForegroundService(
                     context,
                     Intent(context, DriveTrackingService::class.java)
                         .setAction(action)
-                        .apply { trigger?.let { putExtra(EXTRA_TRIGGER, it.name) } },
+                        .apply { trigger?.let { putExtra(EXTRA_TRIGGER, it.name) } }
+                        .apply(extras),
                 )
             } catch (e: IllegalStateException) {
                 Log.w(TAG, "Android refused to start drive tracking", e)
