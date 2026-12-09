@@ -12,6 +12,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import java.util.Locale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -130,7 +131,7 @@ internal fun StatRow(content: @Composable RowScope.() -> Unit) {
 @Composable
 internal fun HeroStat(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
     val design = LocalDesigns.current.stats
-    val pill = RoundedCornerShape(50)
+    val pill = RoundedCornerShape(20.dp)
     val box = RoundedCornerShape(14.dp)
     Column(
         when (design) {
@@ -140,7 +141,7 @@ internal fun HeroStat(label: String, value: String, color: Color, modifier: Modi
                 .padding(horizontal = 10.dp, vertical = 8.dp)
             StatDesign.Pills -> modifier
                 .background(color.copy(alpha = 0.18f), pill)
-                .padding(horizontal = 8.dp, vertical = 8.dp)
+                .padding(horizontal = 6.dp, vertical = 8.dp)
             StatDesign.Plain -> modifier.padding(vertical = 2.dp)
             StatDesign.Divided -> modifier
                 .drawBehind {
@@ -157,7 +158,15 @@ internal fun HeroStat(label: String, value: String, color: Color, modifier: Modi
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(label, style = MaterialTheme.typography.labelMedium, color = color.copy(alpha = 0.8f), maxLines = 1)
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = color.copy(alpha = 0.8f),
+            // Centred pills are narrower, so their labels may take two lines rather than be cut off.
+            maxLines = if (design == StatDesign.Pills) 2 else 1,
+            textAlign = if (design == StatDesign.Pills) TextAlign.Center else TextAlign.Start,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

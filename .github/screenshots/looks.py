@@ -70,8 +70,15 @@ for name, layout, colors, heading, body, dark, pure, design_set in LOOKS:
     shoot.shot(f"looks-{name}-1-drives")
     shoot.swipe_up()
     shoot.shot(f"looks-{name}-1b-drives-scrolled")
+    # Further down: today's drives, in this look's drive-row design.
+    shoot.swipe_up()
+    shoot.shot(f"looks-{name}-1c-drives-rows")
     shoot.tap("Fuel")
     shoot.shot(f"looks-{name}-2-fuel")
+    # The month's fill-ups, in this look's fill-up design.
+    shoot.swipe_up()
+    shoot.swipe_up()
+    shoot.shot(f"looks-{name}-2b-fuel-rows")
 
 # The Theme & layout page itself, in the first look.
 name, layout, colors, heading, body, dark, pure, design_set = LOOKS[0]

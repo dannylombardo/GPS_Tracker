@@ -1,6 +1,10 @@
 package com.dannylombardo.gpstracker.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.runtime.State
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -355,13 +359,13 @@ private fun TabsPage(
                 Tab.Garage, Tab.Stats, Tab.Racing -> null
             }
             if (fab != null) {
-                ExtendedFloatingActionButton(
-                    text = { Text(fab.first) },
-                    icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+                // Tucks away while you scroll down so it never sits on top of what you're reading,
+                // and comes back as soon as you scroll up or reach the top.
+                HidingFab(
+                    label = fab.first,
                     onClick = fab.second,
+                    shown = list.showWhileScrollingUp().value,
                     expanded = !scrolled,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .navigationBarsPadding()
@@ -388,5 +392,41 @@ private fun TabsPage(
             }
         }
     }
+    }
+}
+
+/** True at the top of the list and while scrolling up; false once you scroll down. */
+@Composable
+private fun LazyListState.showWhileScrollingUp(): State<Boolean> {
+    val shown = remember(this) { mutableStateOf(true) }
+    LaunchedEffect(this) {
+        var last = firstVisibleItemIndex to firstVisibleItemScrollOffset
+        snapshotFlow { firstVisibleItemIndex to firstVisibleItemScrollOffset }.collect { now ->
+            val atTop = now.first == 0 && now.second < 8
+            val down = now.first > last.first || (now.first == last.first && now.second > last.second)
+            if (now != last) shown.value = atTop || !down
+            last = now
+        }
+    }
+    return shown
+}
+
+/** The tab's floating add button, which scales away while hidden. Kept outside any Row so the plain AnimatedVisibility is used. */
+@Composable
+private fun HidingFab(label: String, onClick: () -> Unit, shown: Boolean, expanded: Boolean, modifier: Modifier) {
+    androidx.compose.animation.AnimatedVisibility(
+        visible = shown,
+        enter = scaleIn() + fadeIn(),
+        exit = scaleOut() + fadeOut(),
+        modifier = modifier,
+    ) {
+        ExtendedFloatingActionButton(
+            text = { Text(label) },
+            icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+            onClick = onClick,
+            expanded = expanded,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
     }
 }

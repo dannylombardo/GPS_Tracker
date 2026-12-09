@@ -184,8 +184,12 @@ private fun RingsWeek(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(176.dp), contentAlignment = Alignment.Center) {
                 DayRing(week.dailyDistanceMeters, todayIndex, onHero, onDayClick, Modifier.size(176.dp))
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CountingKm(week.distanceMeters, color = onHero, style = MaterialTheme.typography.headlineLarge, once = "week")
+                // Number and unit stacked, and the number shrinks as it grows, so it always fits inside the ring.
+                val km = countUpKm(week.distanceMeters)
+                val number = String.format(Locale.getDefault(), "%.1f", km)
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(104.dp)) {
+                    FitText(number, MaterialTheme.typography.headlineLarge.tabular(), onHero)
+                    Text("km", style = MaterialTheme.typography.labelLarge, color = onHero.copy(alpha = 0.8f))
                 }
             }
             Spacer(Modifier.width(16.dp))
@@ -224,8 +228,9 @@ private fun DayRing(daily: List<Double>, todayIndex: Int?, color: Color, onDayCl
             }
         },
     ) {
-        val stroke = 16.dp.toPx()
-        val inset = stroke / 2 + 14.dp.toPx()
+        val stroke = 14.dp.toPx()
+        // Room outside the ring for the day letters, so they never touch it.
+        val inset = stroke / 2 + 18.dp.toPx()
         val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
         val slice = 360f / 7
         val gap = 5f
@@ -239,7 +244,7 @@ private fun DayRing(daily: List<Double>, todayIndex: Int?, color: Color, onDayCl
             }
             // The day's letter just outside its slice.
             val mid = Math.toRadians((start + sweep / 2).toDouble())
-            val r = size.width / 2 - 7.dp.toPx()
+            val r = size.width / 2 - 8.dp.toPx()
             val bold = i == todayIndex
             val layout = measurer.measure(
                 letters[i],
@@ -407,21 +412,16 @@ private fun OdometerWeek(
 /** Kilometres as odometer wheels, the tenths on a coloured wheel, rolling up like CountingKm. */
 @Composable
 private fun OdometerDigits(meters: Double, tenthsColor: Color) {
-    val enabled = LocalCountUp.current
-    val target = (meters / 1000).toFloat()
-    val shown = remember {
-        val intro = enabled && "week" !in CountUpOnce.played
-        Animatable(if (intro) 0f else target)
+    val km = countUpKm(meters)
+    val text = String.format(Locale.US, "%06.1f", km.coerceAtMost(99999.9f)).replace(".", "")
+    // Digit size follows the width available, so the wheels never run off the card
+    // (side rail, big spacing or huge text all leave less room).
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val digitSp = with(density) {
+        val room = maxWidth - 40.dp - 17.dp * 6
+        (room / (6 * 0.62f)).coerceIn(12.dp, 32.dp).toSp()
     }
-    LaunchedEffect(target, enabled) {
-        if (!enabled) {
-            shown.snapTo(target)
-            return@LaunchedEffect
-        }
-        if (target > 0f) CountUpOnce.played += "week"
-        shown.animateTo(target, tween(durationMillis = 900, easing = FastOutSlowInEasing))
-    }
-    val text = String.format(Locale.US, "%06.1f", shown.value.coerceAtMost(99999.9f)).replace(".", "")
     Row(verticalAlignment = Alignment.Bottom) {
         text.forEachIndexed { i, ch ->
             val tenths = i == text.lastIndex
@@ -440,7 +440,7 @@ private fun OdometerDigits(meters: Double, tenthsColor: Color) {
             ) {
                 Text(
                     ch.toString(),
-                    style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 32.sp, fontWeight = FontWeight.Bold),
+                    style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = digitSp, fontWeight = FontWeight.Bold),
                     color = Color.White,
                 )
             }
@@ -452,6 +452,7 @@ private fun OdometerDigits(meters: Double, tenthsColor: Color) {
             modifier = Modifier.padding(start = 6.dp, bottom = 6.dp),
         )
     }
+}
 }
 
 /** The total on its own coloured tile, then a tile for each figure. */
@@ -522,6 +523,45 @@ private fun MinimalWeek(
         SixStats(week, text)
         WeekFooter(week, carSplit, text)
     }
+}
+
+/** One line of text that shrinks its font until it fits the width it's given, rather than spilling over. */
+@Composable
+internal fun FitText(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
+    val measurer = rememberTextMeasurer()
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val maxWidth = constraints.maxWidth
+        val fitted = remember(text, style, maxWidth) {
+            var size = style.fontSize
+            var tries = 0
+            while (tries < 12 && measurer.measure(text, style.copy(fontSize = size), maxLines = 1, softWrap = false).size.width > maxWidth) {
+                size *= 0.9f
+                tries++
+            }
+            style.copy(fontSize = size)
+        }
+        Text(text, style = fitted, color = color, maxLines = 1, softWrap = false)
+    }
+}
+
+/** The week's kilometres counting up like CountingKm does (once per app launch, or not at all if turned off). */
+@Composable
+private fun countUpKm(meters: Double): Float {
+    val enabled = LocalCountUp.current
+    val target = (meters / 1000).toFloat()
+    val shown = remember {
+        val intro = enabled && "week" !in CountUpOnce.played
+        Animatable(if (intro) 0f else target)
+    }
+    LaunchedEffect(target, enabled) {
+        if (!enabled) {
+            shown.snapTo(target)
+            return@LaunchedEffect
+        }
+        if (target > 0f) CountUpOnce.played += "week"
+        shown.animateTo(target, tween(durationMillis = 900, easing = FastOutSlowInEasing))
+    }
+    return shown.value
 }
 
 /** Used by the Theme & layout page to preview the week designs with made-up numbers. */
