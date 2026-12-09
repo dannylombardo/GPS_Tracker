@@ -12,7 +12,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -72,8 +77,14 @@ internal fun RouteMap(
     modifier: Modifier = Modifier,
     stretches: List<ColoredStretch>? = null,
     marker: MapMarker? = null,
+    fullScreen: Boolean = false,
 ) {
     val context = LocalContext.current
+    val density = LocalDensity.current
+    // Full screen, the route must clear the status bar, the close button and legend at the
+    // top, and the slider card at the bottom.
+    val topInset = if (fullScreen) WindowInsets.statusBars.getTop(density) + with(density) { 56.dp.roundToPx() } else 0
+    val bottomInset = if (fullScreen) WindowInsets.navigationBars.getBottom(density) + with(density) { 120.dp.roundToPx() } else 0
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val holder = remember { RouteMapHolder(context, dark) }
 
@@ -96,6 +107,8 @@ internal fun RouteMap(
                     stretches = stretches ?: listOf(ColoredStretch(routeColor, points)),
                     marker = marker,
                     dark = dark,
+                    topInset = topInset,
+                    bottomInset = bottomInset,
                 ),
             )
         },
@@ -107,6 +120,8 @@ private data class RouteMapState(
     val stretches: List<ColoredStretch>,
     val marker: MapMarker?,
     val dark: Boolean,
+    val topInset: Int = 0,
+    val bottomInset: Int = 0,
 )
 
 /**
@@ -204,7 +219,7 @@ private class RouteMapHolder(context: Context, startDark: Boolean) {
         }
         if (framedPoints != next.points) {
             framedPoints = next.points
-            frame(map, next.points)
+            frame(map, next.points, next.topInset, next.bottomInset)
         }
         if (drawnMarker != next.marker) {
             drawnMarker = next.marker
@@ -349,14 +364,14 @@ private class RouteMapHolder(context: Context, startDark: Boolean) {
         return anchored
     }
 
-    private fun frame(map: MapLibreMap, points: List<LatLon>) {
+    private fun frame(map: MapLibreMap, points: List<LatLon>, topInset: Int, bottomInset: Int) {
         if (points.isEmpty()) return
         if (view.width == 0 || view.height == 0) {
             view.addOnLayoutChangeListener(object : android.view.View.OnLayoutChangeListener {
                 override fun onLayoutChange(v: android.view.View, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, or: Int, ob: Int) {
                     if (r - l == 0 || b - t == 0) return
                     v.removeOnLayoutChangeListener(this)
-                    frame(map, points)
+                    frame(map, points, topInset, bottomInset)
                 }
             })
             return
@@ -384,7 +399,7 @@ private class RouteMapHolder(context: Context, startDark: Boolean) {
         val bounds = LatLngBounds.from(north, east, south, west)
         val pad = (40 * density).toInt()
         // Extra room at the top for the speed bubble and the legend.
-        map.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, pad, (pad * 1.4f).toInt(), pad, pad))
+        map.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, pad, (pad * 1.4f).toInt() + topInset, pad, pad + bottomInset))
     }
 
     private companion object {
