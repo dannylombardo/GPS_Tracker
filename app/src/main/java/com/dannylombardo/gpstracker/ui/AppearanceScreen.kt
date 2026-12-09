@@ -299,12 +299,12 @@ private fun FontOptions(appearance: Appearance, onChange: ((Appearance) -> Appea
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionHeader("Use a font for", Modifier.padding(start = 0.dp))
         SegmentedControl(
-            options = listOf("Everything", "Numbers & titles", "Body text"),
+            options = listOf("All text", "Numbers", "Body"),
             selected = target,
             onSelect = { target = it },
         )
         Text(
-            "Numbers & titles: ${appearance.headingFont.label}  ·  Body: ${appearance.bodyFont.label}",
+            "Numbers and titles: ${appearance.headingFont.label}  ·  Body text: ${appearance.bodyFont.label}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 4.dp),
