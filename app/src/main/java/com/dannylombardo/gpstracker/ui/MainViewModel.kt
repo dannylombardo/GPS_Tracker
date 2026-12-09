@@ -18,7 +18,9 @@ import com.dannylombardo.gpstracker.data.RouteProfile
 import com.dannylombardo.gpstracker.data.Trip
 import com.dannylombardo.gpstracker.data.TripRepository
 import com.dannylombardo.gpstracker.data.WeeklySummary
+import com.dannylombardo.gpstracker.tracking.CarBluetoothDevices
 import com.dannylombardo.gpstracker.tracking.DriveDetection
+import com.dannylombardo.gpstracker.tracking.PairedDevice
 import com.dannylombardo.gpstracker.tracking.DriveState
 import com.dannylombardo.gpstracker.tracking.DriveTrackingService
 import com.dannylombardo.gpstracker.tracking.DriverCheck
@@ -288,6 +290,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _carBluetooth = MutableStateFlow(TrackingPrefs.isCarBluetoothEnabled(application))
     val carBluetooth: StateFlow<Boolean> = _carBluetooth.asStateFlow()
 
+    private val _pairedDevices = MutableStateFlow<List<PairedDevice>>(emptyList())
+
+    /** Bluetooth devices paired with the phone, car stereos first, for "Pick your cars". */
+    val pairedDevices: StateFlow<List<PairedDevice>> = _pairedDevices.asStateFlow()
+
+    private val _pickedCarDevices = MutableStateFlow(CarBluetoothDevices.picked(application))
+
+    /** Picked car Bluetooth devices by address, each with its car (null = the car for new drives). */
+    val pickedCarDevices: StateFlow<Map<String, Long?>> = _pickedCarDevices.asStateFlow()
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val activeTrip: StateFlow<Trip?> = DriveState.activeTripId
         .flatMapLatest { id -> if (id == null) flowOf(null) else repository.observeTrip(id) }
@@ -322,6 +334,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             bluetooth = Permissions.hasBluetooth(app),
         )
         _permissions.value = state
+        loadPairedDevices()
         if (_autoTrack.value && state.canAutoTrack) {
             // Cheap and idempotent; makes sure detection is registered after reinstalls etc.
             viewModelScope.launch { DriveDetection.start(app) }
@@ -639,6 +652,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setStationSpotting(enabled: Boolean) {
         TrackingPrefs.setStationSpottingEnabled(app, enabled)
         _stationSpotting.value = enabled
+    }
+
+    fun loadPairedDevices() {
+        _pairedDevices.value = CarBluetoothDevices.paired(app)
+    }
+
+    /** Picks or unpicks a car's Bluetooth. A newly picked one goes to the car new drives go to. */
+    fun setCarDevicePicked(address: String, picked: Boolean) {
+        val now = _pickedCarDevices.value.toMutableMap()
+        if (picked) now[address] = now[address] ?: activeCar.value?.id else now.remove(address)
+        savePickedCarDevices(now)
+    }
+
+    fun setCarDeviceCar(address: String, carId: Long) {
+        if (address !in _pickedCarDevices.value) return
+        savePickedCarDevices(_pickedCarDevices.value + (address to carId))
+    }
+
+    private fun savePickedCarDevices(picked: Map<String, Long?>) {
+        CarBluetoothDevices.setPicked(app, picked)
+        _pickedCarDevices.value = picked
     }
 
     fun setCarBluetooth(enabled: Boolean) {

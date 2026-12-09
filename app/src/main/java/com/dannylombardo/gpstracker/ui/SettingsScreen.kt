@@ -52,6 +52,9 @@ internal fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
     val countUp by viewModel.countUp.collectAsStateWithLifecycle()
     val stationSpotting by viewModel.stationSpotting.collectAsStateWithLifecycle()
     val carBluetooth by viewModel.carBluetooth.collectAsStateWithLifecycle()
+    val pairedDevices by viewModel.pairedDevices.collectAsStateWithLifecycle()
+    val pickedCarDevices by viewModel.pickedCarDevices.collectAsStateWithLifecycle()
+    val activeCar by viewModel.activeCar.collectAsStateWithLifecycle()
     val cars by viewModel.cars.collectAsStateWithLifecycle()
     val binnedTrips by viewModel.binnedTrips.collectAsStateWithLifecycle()
     val binnedFuelUps by viewModel.binnedFuelUps.collectAsStateWithLifecycle()
@@ -156,7 +159,8 @@ internal fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                     !permissions.bluetooth -> "With Nearby devices allowed, a drive starts being checked the moment " +
                         "your phone connects to your car's Bluetooth. Without it, drives still start on their own " +
                         "once the phone notices you're driving."
-                    else -> "Connecting to your car starts a GPS check for a drive. Bluetooth disconnecting " +
+                    else -> "Connecting to your car starts a GPS check for a drive, and the drive goes to that " +
+                        "car if you linked one below. Bluetooth disconnecting " +
                         "(like when a passenger's phone takes over) only ends a drive once GPS shows the car " +
                         "has stopped."
                 },
@@ -182,6 +186,17 @@ internal fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                             AppSwitch(checked = carBluetooth, onCheckedChange = viewModel::setCarBluetooth)
                         }
                     },
+                )
+            }
+
+            if (carBluetooth && permissions.bluetooth) {
+                PickYourCarsSection(
+                    devices = pairedDevices,
+                    picked = pickedCarDevices,
+                    cars = cars,
+                    activeCar = activeCar,
+                    onPick = viewModel::setCarDevicePicked,
+                    onCarFor = viewModel::setCarDeviceCar,
                 )
             }
 

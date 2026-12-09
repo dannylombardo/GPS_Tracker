@@ -79,6 +79,8 @@ class DriveTrackingService : LifecycleService() {
     private var probeDeadline = 0L
     private var probeJob: Job? = null
     private var restartTrigger = DriveTrigger.ACTIVITY
+    /** The car whose Bluetooth connected for this drive, if it's linked to one. */
+    private var triggerCarId: Long? = null
     private var exitJob: Job? = null
     private var watchdogJob: Job? = null
     private var ending = false
@@ -123,7 +125,10 @@ class DriveTrackingService : LifecycleService() {
         when (intent?.action) {
             // Resumes the interrupted drive if there was one, otherwise checks with GPS as usual.
             null -> onVehicleEntered(DriveTrigger.ACTIVITY)
-            ACTION_START -> onVehicleEntered(DriveTrigger.fromName(intent.getStringExtra(EXTRA_TRIGGER)))
+            ACTION_START -> {
+                if (intent.hasExtra(EXTRA_CAR_ID)) onCarIdentified(intent.getLongExtra(EXTRA_CAR_ID, -1))
+                onVehicleEntered(DriveTrigger.fromName(intent.getStringExtra(EXTRA_TRIGGER)))
+            }
             ACTION_VEHICLE_EXIT -> {
                 val fromBluetooth = intent.getBooleanExtra(EXTRA_FROM_BLUETOOTH, false)
                 if (probe != null && tripId == null && startJob == null) {
@@ -151,6 +156,20 @@ class DriveTrackingService : LifecycleService() {
             ACTION_STOP -> if (probe != null && tripId == null && startJob == null) falseStart() else requestEnd()
         }
         return START_STICKY
+    }
+
+    /** A picked car's Bluetooth connected: this drive is in that car. */
+    private fun onCarIdentified(carId: Long) {
+        triggerCarId = carId
+        val id = tripId
+        if (id != null && !ending) {
+            lifecycleScope.launch {
+                writeLock.withLock {
+                    val car = CarRepository.get(this@DriveTrackingService).carIdFor(carId)
+                    if (car == carId) repository.setCar(id, carId)
+                }
+            }
+        }
     }
 
     private fun onVehicleEntered(trigger: DriveTrigger) {
@@ -254,7 +273,7 @@ class DriveTrackingService : LifecycleService() {
                 )
                 resumable.id
             } else {
-                repository.startTrip(startTime, CarRepository.get(this@DriveTrackingService).activeCarId())
+                repository.startTrip(startTime, CarRepository.get(this@DriveTrackingService).carIdFor(triggerCarId))
             }
         }
         tracker = newTracker
@@ -418,6 +437,8 @@ class DriveTrackingService : LifecycleService() {
         }
         tripId = null
         tracker = null
+        // Keep the car if its Bluetooth just started the next drive.
+        if (!restartAfterEnding) triggerCarId = null
         notifiedDistanceTenths = -1L
         notifiedSpeedKmh = -1
         recentSpeeds = emptyList()
@@ -547,6 +568,7 @@ class DriveTrackingService : LifecycleService() {
         private const val ACTION_STOP = "com.dannylombardo.gpstracker.action.STOP_DRIVE"
         private const val EXTRA_TRIGGER = "trigger"
         private const val EXTRA_FROM_BLUETOOTH = "from_bluetooth"
+        private const val EXTRA_CAR_ID = "car_id"
 
         private const val LOCATION_INTERVAL_MS = 5_000L
         private const val LOCATION_MIN_INTERVAL_MS = 2_000L
@@ -563,7 +585,8 @@ class DriveTrackingService : LifecycleService() {
         private const val STATION_LOOKUP_TIMEOUT_MS = 40_000L
         private const val GARAGE_TIMEOUT_MS = 30_000L
 
-        fun vehicleEntered(context: Context, trigger: DriveTrigger) = send(context, ACTION_START, trigger)
+        fun vehicleEntered(context: Context, trigger: DriveTrigger, carId: Long? = null) =
+            send(context, ACTION_START, trigger, extras = { carId?.let { putExtra(EXTRA_CAR_ID, it) } })
 
         fun vehicleExited(context: Context, fromBluetooth: Boolean = false) =
             send(context, ACTION_VEHICLE_EXIT, extras = { putExtra(EXTRA_FROM_BLUETOOTH, fromBluetooth) })

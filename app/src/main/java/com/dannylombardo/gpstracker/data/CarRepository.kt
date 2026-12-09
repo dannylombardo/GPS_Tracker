@@ -28,6 +28,10 @@ class CarRepository(private val context: Context, private val dao: CarDao) {
      * if that one was deleted. Makes a car if somehow there are none, so a drive
      * always has somewhere to go.
      */
+    /** [preferred] if that car still exists (a car linked to its Bluetooth), otherwise [activeCarId]. */
+    suspend fun carIdFor(preferred: Long?): Long =
+        preferred?.takeIf { id -> dao.all().any { it.id == id } } ?: activeCarId()
+
     suspend fun activeCarId(): Long {
         val cars = dao.all()
         val picked = TrackingPrefs.activeCarId(context)

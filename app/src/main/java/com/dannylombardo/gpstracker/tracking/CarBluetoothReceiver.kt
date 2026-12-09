@@ -24,11 +24,17 @@ class CarBluetoothReceiver : BroadcastReceiver() {
         if (!TrackingPrefs.isCarBluetoothEnabled(context)) return
         if (!Permissions.hasBluetooth(context)) return
         val device = intent.device() ?: return
-        if (!isCarAudio(device)) return
+        val picked = CarBluetoothDevices.picked(context)
+        // Only the cars picked in Settings, or any car stereo if none were picked.
+        if (!CarBluetoothDevices.counts(device.address, isCarAudio(device), picked)) return
 
         when (intent.action) {
             BluetoothDevice.ACTION_ACL_CONNECTED ->
-                DriveTrackingService.vehicleEntered(context, DriveTrigger.BLUETOOTH)
+                DriveTrackingService.vehicleEntered(
+                    context,
+                    DriveTrigger.BLUETOOTH,
+                    carId = CarBluetoothDevices.carFor(device.address, picked),
+                )
             BluetoothDevice.ACTION_ACL_DISCONNECTED ->
                 if (DriveState.isServiceRunning) DriveTrackingService.vehicleExited(context, fromBluetooth = true)
         }
