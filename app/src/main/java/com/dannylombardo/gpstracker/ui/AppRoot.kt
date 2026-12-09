@@ -1,6 +1,11 @@
 package com.dannylombardo.gpstracker.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.runtime.State
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -355,18 +360,27 @@ private fun TabsPage(
                 Tab.Garage, Tab.Stats, Tab.Racing -> null
             }
             if (fab != null) {
-                ExtendedFloatingActionButton(
-                    text = { Text(fab.first) },
-                    icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                    onClick = fab.second,
-                    expanded = !scrolled,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                // Tucks away while you scroll down so it never sits on top of what you're reading,
+                // and comes back as soon as you scroll up or reach the top.
+                val fabShown by list.showWhileScrollingUp()
+                AnimatedVisibility(
+                    visible = fabShown,
+                    enter = scaleIn() + fadeIn(),
+                    exit = scaleOut() + fadeOut(),
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .navigationBarsPadding()
                         .padding(end = 16.dp, bottom = barSpace + 16.dp),
-                )
+                ) {
+                    ExtendedFloatingActionButton(
+                        text = { Text(fab.first) },
+                        icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+                        onClick = fab.second,
+                        expanded = !scrolled,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
             }
             if (nav != NavStyle.Rail && nav != NavStyle.Top) {
                 AppNavigationBar(
@@ -389,4 +403,20 @@ private fun TabsPage(
         }
     }
     }
+}
+
+/** True at the top of the list and while scrolling up; false once you scroll down. */
+@Composable
+private fun LazyListState.showWhileScrollingUp(): State<Boolean> {
+    val shown = remember(this) { mutableStateOf(true) }
+    LaunchedEffect(this) {
+        var last = firstVisibleItemIndex to firstVisibleItemScrollOffset
+        snapshotFlow { firstVisibleItemIndex to firstVisibleItemScrollOffset }.collect { now ->
+            val atTop = now.first == 0 && now.second < 8
+            val down = now.first > last.first || (now.first == last.first && now.second > last.second)
+            if (now != last) shown.value = atTop || !down
+            last = now
+        }
+    }
+    return shown
 }
