@@ -34,6 +34,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.dannylombardo.gpstracker.ui.theme.LocalDesigns
+import com.dannylombardo.gpstracker.ui.theme.StatDesign
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import com.dannylombardo.gpstracker.ui.theme.tabular
 
 /** A screen's big title, with an optional line under it. */
@@ -122,18 +126,33 @@ internal fun StatRow(content: @Composable RowScope.() -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), content = content)
 }
 
-/** A small value and label on a coloured hero card. */
+/** A small value and label on a coloured hero card, in the picked stat design. */
 @Composable
 internal fun HeroStat(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
+    val design = LocalDesigns.current.stats
+    val pill = RoundedCornerShape(50)
+    val box = RoundedCornerShape(14.dp)
     Column(
-        modifier
-            .background(color.copy(alpha = 0.14f), RoundedCornerShape(14.dp))
-            .border(0.5.dp, color.copy(alpha = 0.18f), RoundedCornerShape(14.dp))
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+        when (design) {
+            StatDesign.Boxed -> modifier
+                .background(color.copy(alpha = 0.14f), box)
+                .border(0.5.dp, color.copy(alpha = 0.18f), box)
+                .padding(horizontal = 10.dp, vertical = 8.dp)
+            StatDesign.Pills -> modifier
+                .background(color.copy(alpha = 0.18f), pill)
+                .padding(horizontal = 8.dp, vertical = 8.dp)
+            StatDesign.Plain -> modifier.padding(vertical = 2.dp)
+            StatDesign.Divided -> modifier
+                .drawBehind {
+                    drawLine(color.copy(alpha = 0.35f), Offset(0f, 2.dp.toPx()), Offset(0f, size.height - 2.dp.toPx()), 1.5.dp.toPx())
+                }
+                .padding(start = 10.dp, top = 2.dp, bottom = 2.dp)
+        },
+        horizontalAlignment = if (design == StatDesign.Pills) Alignment.CenterHorizontally else Alignment.Start,
     ) {
         Text(
             value,
-            style = MaterialTheme.typography.titleMedium.tabular(),
+            style = (if (design == StatDesign.Plain) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium).tabular(),
             color = color,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

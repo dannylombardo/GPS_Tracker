@@ -88,6 +88,9 @@ import com.dannylombardo.gpstracker.data.Driver
 import com.dannylombardo.gpstracker.tracking.Permissions
 import com.dannylombardo.gpstracker.data.Trip
 import com.dannylombardo.gpstracker.data.WeeklySummary
+import com.dannylombardo.gpstracker.ui.theme.LocalDesigns
+import com.dannylombardo.gpstracker.ui.theme.WeekDesign
+import com.dannylombardo.gpstracker.ui.theme.DriveRowDesign
 import com.dannylombardo.gpstracker.ui.theme.HeroColors
 import com.dannylombardo.gpstracker.ui.theme.apple
 import com.dannylombardo.gpstracker.ui.theme.tabular
@@ -220,9 +223,12 @@ internal fun DrivesScreen(viewModel: MainViewModel, listState: LazyListState, pa
     }
 }
 
-/** The headline card: the week's kilometres, a bar per day, and the rest of the week's figures. */
+/**
+ * The headline card: the week's kilometres, a bar per day, and the rest of the week's figures.
+ * This is the original design; the others picked in Theme & layout are in WeekDesigns.kt.
+ */
 @Composable
-private fun WeekCard(
+internal fun WeekCard(
     week: WeeklySummary,
     isCurrentWeek: Boolean,
     carSplit: List<Pair<Car, Double>>?,
@@ -230,6 +236,11 @@ private fun WeekCard(
     onNext: () -> Unit,
     onDayClick: (Int) -> Unit,
 ) {
+    val design = LocalDesigns.current.week
+    if (design != WeekDesign.Classic) {
+        AltWeekCard(design, week, isCurrentWeek, carSplit, onPrevious, onNext, onDayClick)
+        return
+    }
     val onHero = HeroColors.content
     HeroCard(HeroColors.drive, watermark = Icons.Rounded.DirectionsCar) {
         run {
@@ -291,7 +302,7 @@ private fun WeekCard(
 
 /** How the week's kilometres split between cars: a stacked bar and each car's share. */
 @Composable
-private fun CarSplit(split: List<Pair<Car, Double>>, onHero: Color) {
+internal fun CarSplit(split: List<Pair<Car, Double>>, onHero: Color) {
     val total = split.sumOf { it.second }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (total > 0) {
@@ -365,9 +376,18 @@ private fun AnswerBanner(count: Int, onClick: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** A drive in a list, in the design picked in Theme & layout (the others are in RowDesigns.kt). */
 @Composable
 internal fun DriveRow(trip: Trip, carName: String?, viewModel: MainViewModel, onClick: () -> Unit) {
+    when (val design = LocalDesigns.current.driveRow) {
+        DriveRowDesign.Classic -> ClassicDriveRow(trip, carName, viewModel, onClick)
+        else -> AltDriveRow(design, trip, carName, viewModel, onClick)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ClassicDriveRow(trip: Trip, carName: String?, viewModel: MainViewModel, onClick: () -> Unit) {
     val end = trip.endTime ?: trip.startTime
     val route by produceState<List<LatLon>?>(null, trip.id, trip.plannedRoute) { value = viewModel.routePreview(trip) }
     GlassCard(

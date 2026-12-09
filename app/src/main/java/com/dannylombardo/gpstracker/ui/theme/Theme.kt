@@ -277,6 +277,7 @@ fun AppTheme(
         LocalAppleColors provides extra,
         LocalHeroPalette provides hero,
         LocalLayoutStyle provides appearance.layout,
+        LocalDesigns provides appearance.designs,
         LocalDensity provides sized,
     ) {
         MaterialTheme(colorScheme = scheme, typography = typography, shapes = shapes) {

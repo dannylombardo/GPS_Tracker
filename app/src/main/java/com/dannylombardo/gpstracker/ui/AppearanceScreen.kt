@@ -12,7 +12,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,9 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Contrast
-import androidx.compose.material.icons.rounded.DashboardCustomize
 import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.FontDownload
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material3.FilterChip
@@ -56,6 +55,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dannylombardo.gpstracker.ui.theme.AppFont
+import com.dannylombardo.gpstracker.ui.theme.BarDesign
+import com.dannylombardo.gpstracker.ui.theme.DesignSet
+import com.dannylombardo.gpstracker.ui.theme.Designs
+import com.dannylombardo.gpstracker.ui.theme.DriveRowDesign
+import com.dannylombardo.gpstracker.ui.theme.FuelCardDesign
+import com.dannylombardo.gpstracker.ui.theme.FuelRowDesign
+import com.dannylombardo.gpstracker.ui.theme.StatDesign
+import com.dannylombardo.gpstracker.ui.theme.WeekDesign
 import com.dannylombardo.gpstracker.ui.theme.Appearance
 import com.dannylombardo.gpstracker.ui.theme.CardStyle
 import com.dannylombardo.gpstracker.ui.theme.ColorTheme
@@ -74,7 +81,7 @@ import com.dannylombardo.gpstracker.ui.theme.shapesFor
 import com.dannylombardo.gpstracker.ui.theme.tabular
 
 /** What a Theme & layout section is called, for Settings rows. */
-internal val AppearanceSections = listOf("Colours", "Fonts", "Layout")
+internal val AppearanceSections = listOf("Colours", "Fonts", "Layout", "Designs")
 
 /**
  * Colour themes, fonts and layouts. Everything applies to the whole app the moment it's
@@ -110,12 +117,12 @@ internal fun AppearanceScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                 Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                LivePreview()
+                // The Designs section shows its own previews, so the pinned one steps aside there.
+                if (section != 3) LivePreview()
                 SegmentedControl(
                     options = AppearanceSections,
                     selected = section,
                     onSelect = viewModel::showAppearanceSection,
-                    icons = listOf(Icons.Rounded.Palette, Icons.Rounded.FontDownload, Icons.Rounded.DashboardCustomize),
                 )
             }
             Column(
@@ -137,8 +144,11 @@ internal fun AppearanceScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                         onPureBlack = { on -> viewModel.updateAppearance { it.copy(pureBlack = on) } },
                     )
                     1 -> FontOptions(appearance, onChange = viewModel::updateAppearance)
-                    else -> LayoutOptions(appearance.layout, onChange = { layout ->
+                    2 -> LayoutOptions(appearance.layout, onChange = { layout ->
                         viewModel.updateAppearance { it.copy(layout = layout) }
+                    })
+                    else -> DesignOptions(appearance.designs, viewModel, onChange = { designs ->
+                        viewModel.updateAppearance { it.copy(designs = designs) }
                     })
                 }
             }
@@ -365,14 +375,20 @@ private fun LayoutOptions(layout: LayoutStyle, onChange: (LayoutStyle) -> Unit) 
             if (current == null) "Layouts (yours is custom)" else "Layouts",
             Modifier.padding(start = 0.dp, bottom = 12.dp),
         )
-        FlowRow(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            maxItemsInEachRow = 2,
-        ) {
-            LayoutPreset.entries.forEach { preset ->
-                PresetCard(preset, selected = preset == current, onClick = { onChange(preset.style) }, modifier = Modifier.weight(1f))
+        // Plain rows of two, so each card is as tall as its words need.
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            LayoutPreset.entries.chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    pair.forEach { preset ->
+                        PresetCard(
+                            preset,
+                            selected = preset == current,
+                            onClick = { onChange(preset.style) },
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
             }
         }
     }
@@ -419,17 +435,22 @@ private fun PresetCard(preset: LayoutPreset, selected: Boolean, onClick: () -> U
             .clickable(onClick = onClick)
             .padding(12.dp),
     ) {
-        LayoutSketch(preset.style, Modifier.fillMaxWidth().aspectRatio(0.8f))
+        LayoutSketch(preset.style, Modifier.fillMaxWidth().height(150.dp))
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(preset.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text(
+                preset.label,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
             if (selected) Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
         }
         Text(
             preset.detail,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            minLines = 2,
         )
     }
 }
@@ -538,3 +559,96 @@ private fun DrawScope.drawShape(shape: Shape, color: Color, at: Offset, size: Si
         if (stroke) drawOutline(outline, color, style = Stroke(1.5f)) else drawOutline(outline, color)
     }
 }
+
+/**
+ * A different design for each part of the app: matching sets in one tap, or one part at a
+ * time. The week card and a drive row are shown with made-up numbers in the current pick.
+ */
+@Composable
+private fun DesignOptions(designs: Designs, viewModel: MainViewModel, onChange: (Designs) -> Unit) {
+    val current = DesignSet.matching(designs)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionHeader(if (current == null) "Design sets (yours is mixed)" else "Design sets", Modifier.padding(bottom = 4.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            DesignSet.entries.chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pair.forEach { set ->
+                        val selected = set == current
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(MaterialTheme.shapes.medium)
+                                .border(
+                                    if (selected) 2.dp else 1.dp,
+                                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                    MaterialTheme.shapes.medium,
+                                )
+                                .clickable { onChange(set.designs) }
+                                .padding(12.dp),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(set.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1)
+                                if (selected) {
+                                    Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                                }
+                            }
+                            Text(set.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SectionHeader("This week card")
+        ChoiceGroup("Design", WeekDesign.entries, designs.week, { it.label }) { onChange(designs.copy(week = it)) }
+        Text(designs.week.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
+        val week = remember { sampleWeek() }
+        WeekCard(week = week, isCurrentWeek = true, carSplit = null, onPrevious = {}, onNext = {}, onDayClick = {})
+        ChoiceGroup("Day bars", BarDesign.entries, designs.bars, { it.label }) { onChange(designs.copy(bars = it)) }
+        ChoiceGroup("Figures on coloured cards", StatDesign.entries, designs.stats, { it.label }) { onChange(designs.copy(stats = it)) }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SectionHeader("Drives in lists")
+        ChoiceGroup("Design", DriveRowDesign.entries, designs.driveRow, { it.label }) { onChange(designs.copy(driveRow = it)) }
+        Text(designs.driveRow.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
+        val trip = remember { sampleTrip() }
+        DriveRow(trip, carName = null, viewModel = viewModel, onClick = {})
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SectionHeader("Fuel tab")
+        ChoiceGroup("Economy card", FuelCardDesign.entries, designs.fuelCard, { it.label }) { onChange(designs.copy(fuelCard = it)) }
+        Text(designs.fuelCard.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
+        ChoiceGroup("Fill-ups in lists", FuelRowDesign.entries, designs.fuelRow, { it.label }) { onChange(designs.copy(fuelRow = it)) }
+        Text(designs.fuelRow.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
+        val fuelUp = remember { sampleFuelUp() }
+        FuelUpRow(fuelUp, stats = null, onClick = {})
+    }
+}
+
+/** A made-up drive for the preview: this morning, 18.4 km, needing an answer. */
+private fun sampleTrip(): com.dannylombardo.gpstracker.data.Trip {
+    val start = java.time.LocalDate.now().atTime(7, 48).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    return com.dannylombardo.gpstracker.data.Trip(
+        id = -42,
+        startTime = start,
+        endTime = start + 23 * 60_000L,
+        distanceMeters = 18_400.0,
+        topSpeedMetersPerSecond = 96 / 3.6,
+    )
+}
+
+/** A made-up fill-up for the preview. */
+private fun sampleFuelUp(): com.dannylombardo.gpstracker.data.FuelUp =
+    com.dannylombardo.gpstracker.data.FuelUp(
+        id = -42,
+        time = System.currentTimeMillis() - 2 * 86_400_000L,
+        litres = 45.2,
+        pricePerLitre = 1.689,
+        isFullTank = true,
+        stationName = "Corner Gas",
+    )

@@ -120,7 +120,105 @@ data class Appearance(
     val bodyFont: AppFont = AppFont.System,
     val textSize: TextSize = TextSize.Default,
     val layout: LayoutStyle = LayoutStyle(),
+    val designs: Designs = Designs(),
 )
+
+/** Designs for the This week card on the Drives tab. */
+enum class WeekDesign(val label: String, val detail: String) {
+    Classic("Original", "Red card, bars per day, stat boxes"),
+    Rings("Rings", "Each day is a slice of a ring round the total"),
+    Line("Trend line", "A smooth line through the week"),
+    Odometer("Odometer", "Rolling digits and LED day meters, dashboard style"),
+    Bento("Tiles", "The total on its own tile, every stat on a coloured tile"),
+    Minimal("Minimal", "No card, big number, quiet bars"),
+}
+
+/** Designs for a drive in a list. */
+enum class DriveRowDesign(val label: String, val detail: String) {
+    Classic("Original", "Route thumbnail, times and km"),
+    BigMap("Big map", "A wide route preview on top"),
+    Compact("Compact", "One slim line per drive"),
+    Timeline("Timeline", "Drives along a line, like a journey log"),
+}
+
+/** Designs for the fuel economy card on the Fuel tab. */
+enum class FuelCardDesign(val label: String, val detail: String) {
+    Classic("Original", "Gauge dial and stat boxes"),
+    BigNumber("Big number", "Huge L/100km with a verdict"),
+    Meter("Meter", "A green-to-red bar with a marker"),
+}
+
+/** Designs for a fill-up in a list. */
+enum class FuelRowDesign(val label: String, val detail: String) {
+    Classic("Original", "Pump icon, details and pills"),
+    Compact("Compact", "One slim line per fill-up"),
+    Receipt("Receipt", "Printed-receipt look with dotted lines"),
+}
+
+/** How the small figures on the coloured cards are shown. */
+enum class StatDesign(val label: String) {
+    Boxed("Boxes"),
+    Plain("Plain"),
+    Pills("Pills"),
+    Divided("Columns"),
+}
+
+/** How a week's day bars are drawn. */
+enum class BarDesign(val label: String) {
+    Rounded("Rounded"),
+    Thin("Thin"),
+    Dots("Dots"),
+    Blocks("LED blocks"),
+}
+
+/** Which design each part of the app uses. The defaults are the original designs. */
+@Immutable
+data class Designs(
+    val week: WeekDesign = WeekDesign.Classic,
+    val driveRow: DriveRowDesign = DriveRowDesign.Classic,
+    val fuelCard: FuelCardDesign = FuelCardDesign.Classic,
+    val fuelRow: FuelRowDesign = FuelRowDesign.Classic,
+    val stats: StatDesign = StatDesign.Boxed,
+    val bars: BarDesign = BarDesign.Rounded,
+)
+
+/** Matching sets of designs, picked in one tap. */
+enum class DesignSet(val label: String, val detail: String, val designs: Designs) {
+    Original("Original", "The designs the app has always had", Designs()),
+    Dashboard(
+        "Dashboard",
+        "Odometer digits, LED meters, fuel meter",
+        Designs(WeekDesign.Odometer, DriveRowDesign.Classic, FuelCardDesign.Meter, FuelRowDesign.Classic, StatDesign.Divided, BarDesign.Blocks),
+    ),
+    Clean(
+        "Clean",
+        "Minimal week, slim rows, big numbers",
+        Designs(WeekDesign.Minimal, DriveRowDesign.Compact, FuelCardDesign.BigNumber, FuelRowDesign.Compact, StatDesign.Plain, BarDesign.Thin),
+    ),
+    Tiles(
+        "Tiles",
+        "Coloured tiles and big route maps",
+        Designs(WeekDesign.Bento, DriveRowDesign.BigMap, FuelCardDesign.BigNumber, FuelRowDesign.Classic, StatDesign.Boxed, BarDesign.Rounded),
+    ),
+    Logbook(
+        "Logbook",
+        "Trend line, journey timeline, receipts",
+        Designs(WeekDesign.Line, DriveRowDesign.Timeline, FuelCardDesign.Meter, FuelRowDesign.Receipt, StatDesign.Pills, BarDesign.Dots),
+    ),
+    Rings(
+        "Rings",
+        "Fitness-ring week, pills, dotted bars",
+        Designs(WeekDesign.Rings, DriveRowDesign.Classic, FuelCardDesign.Classic, FuelRowDesign.Compact, StatDesign.Pills, BarDesign.Dots),
+    ),
+    ;
+
+    companion object {
+        fun matching(designs: Designs): DesignSet? = entries.firstOrNull { it.designs == designs }
+    }
+}
+
+/** The design picked for each part of the app. */
+val LocalDesigns = staticCompositionLocalOf { Designs() }
 
 /** The current layout choices, for the shared building blocks in Glass.kt and the tab bar. */
 val LocalLayoutStyle = staticCompositionLocalOf { LayoutStyle() }
