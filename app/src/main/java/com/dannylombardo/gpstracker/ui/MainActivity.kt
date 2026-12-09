@@ -33,7 +33,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
             val wallpaperColors by viewModel.wallpaperColors.collectAsStateWithLifecycle()
-            AppTheme(themeMode, wallpaperColors) {
+            val appearance by viewModel.appearance.collectAsStateWithLifecycle()
+            AppTheme(themeMode, wallpaperColors, appearance) {
                 // Status and navigation bar icons follow the app's theme, which can differ from the phone's.
                 val dark = LocalDarkTheme.current
                 DisposableEffect(dark) {

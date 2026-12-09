@@ -2,11 +2,9 @@ package com.dannylombardo.gpstracker.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -15,18 +13,21 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 
 /*
  * Material 3 / Material You. The colour scheme is the tonal palette of a racing-red seed
  * (what Material Theme Builder makes from #E10600), or the phone's wallpaper colours when
- * "Wallpaper colours" is on in Settings (Android 12 and up). Type is the phone's own
- * font (Roboto, or the maker's system font) on the standard Material type scale.
+ * "Wallpaper colours" is on in Settings (Android 12 and up), or one of the other colour
+ * themes in ColorThemes.kt. Type is the phone's own font on the standard Material type
+ * scale unless another font is picked (Fonts.kt); layout choices live in Appearance.kt.
  */
 
 /** Light, dark, or whatever the phone is set to. Picked in Settings. */
@@ -203,16 +204,18 @@ object SpeedColors {
     val fastest = Color(0xFF8E44E0)
 }
 
-/** The coloured headline cards: racing red for driving, amber for fuel, green while recording. Same in light and dark. */
+/** The coloured headline cards: driving in the theme colour (racing red by default), amber for fuel, green while recording. Same in light and dark. */
 object HeroColors {
-    val drive = listOf(Color(0xFFD32F2F), Color(0xFFB71C1C), Color(0xFF8E0E12))
-    val fuel = listOf(Color(0xFFF57C00), Color(0xFFE65100), Color(0xFFBF360C))
-    val live = listOf(Color(0xFF2E9D57), Color(0xFF1B7A3F), Color(0xFF0F5A2C))
+    val drive: List<Color> @Composable get() = LocalHeroPalette.current.drive
+    val fuel: List<Color> @Composable get() = LocalHeroPalette.current.fuel
+    val live: List<Color> @Composable get() = LocalHeroPalette.current.live
 
     /** Graphite, for cards that should look like a dashboard. */
-    val carbon = listOf(Color(0xFF34343A), Color(0xFF232327), Color(0xFF17171A))
+    val carbon: List<Color> @Composable get() = LocalHeroPalette.current.carbon
     val content = Color.White
 }
+
+internal val LocalHeroPalette = staticCompositionLocalOf { DefaultHero }
 
 /*
  * The standard Material 3 type scale in the system font, with the big numbers and
@@ -233,18 +236,11 @@ private val AppTypography = Typography().let { base ->
 /** Same-width digits, so numbers don't jiggle as they change and line up in lists. */
 fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")
 
-private val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(28.dp),
-)
-
 @Composable
 fun AppTheme(
     mode: ThemeMode = ThemeMode.System,
     wallpaperColors: Boolean = false,
+    appearance: Appearance = Appearance(),
     content: @Composable () -> Unit,
 ) {
     val dark = when (mode) {
@@ -253,15 +249,37 @@ fun AppTheme(
         ThemeMode.Dark -> true
     }
     val context = LocalContext.current
-    val scheme = when {
+    val theme = appearance.colors
+    val base = when {
         wallpaperColors && dynamicColorSupported ->
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        dark -> RacingDark
-        else -> RacingLight
+        theme == ColorTheme.Racing -> if (dark) RacingDark else RacingLight
+        else -> remember(theme, dark) { if (dark) darkSchemeFor(theme) else lightSchemeFor(theme) }
     }
-    val extra = accents(dark, scheme)
-    CompositionLocalProvider(LocalDarkTheme provides dark, LocalAppleColors provides extra) {
-        MaterialTheme(colorScheme = scheme, typography = AppTypography, shapes = AppShapes) {
+    val scheme = if (dark && appearance.pureBlack) base.pureBlack() else base
+    val usesTheme = !(wallpaperColors && dynamicColorSupported)
+    val extra = accents(dark, scheme).let { a ->
+        val racing = if (usesTheme) racingAccentFor(theme, dark) else null
+        if (racing != null) a.copy(racing = racing) else a
+    }
+    val hero = if (usesTheme) remember(theme) { heroFor(theme) } else DefaultHero
+    val typography = remember(appearance.headingFont, appearance.bodyFont) {
+        typographyFor(AppTypography, appearance.headingFont, appearance.bodyFont)
+    }
+    val shapes = remember(appearance.layout.corners) { shapesFor(appearance.layout.corners) }
+    // Spacing and text size scale the whole app on top of the phone's own display and font size.
+    val phone = LocalDensity.current
+    val sized = remember(phone, appearance.layout.spacing, appearance.textSize) {
+        Density(phone.density * appearance.layout.spacing.scale, phone.fontScale * appearance.textSize.scale)
+    }
+    CompositionLocalProvider(
+        LocalDarkTheme provides dark,
+        LocalAppleColors provides extra,
+        LocalHeroPalette provides hero,
+        LocalLayoutStyle provides appearance.layout,
+        LocalDensity provides sized,
+    ) {
+        MaterialTheme(colorScheme = scheme, typography = typography, shapes = shapes) {
             // The pages are drawn on plain boxes rather than Material surfaces, so set the
             // default text and icon colour here; otherwise it stays black, even in dark mode.
             CompositionLocalProvider(LocalContentColor provides scheme.onSurface, content = content)

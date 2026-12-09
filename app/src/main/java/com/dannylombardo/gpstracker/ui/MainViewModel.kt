@@ -36,6 +36,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import com.dannylombardo.gpstracker.ui.theme.Appearance
 import com.dannylombardo.gpstracker.ui.theme.ThemeMode
 import com.dannylombardo.gpstracker.data.EveryoneWeek
 import kotlinx.coroutines.flow.SharingStarted
@@ -268,6 +269,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val wallpaperColors: StateFlow<Boolean> = _wallpaperColors.asStateFlow()
 
     /** Whether kilometre totals count up from zero (the main page only on opening the app). */
+    /** Colour theme, fonts and layout, picked on the Theme & layout page. */
+    private val _appearance = MutableStateFlow(AppearancePrefs.appearance(application))
+    val appearance: StateFlow<Appearance> = _appearance.asStateFlow()
+
+    /** Whether the Theme & layout page is open, and which of its sections to show. */
+    private val _appearanceOpen = MutableStateFlow(false)
+    val appearanceOpen: StateFlow<Boolean> = _appearanceOpen.asStateFlow()
+    private val _appearanceSection = MutableStateFlow(0)
+    val appearanceSection: StateFlow<Int> = _appearanceSection.asStateFlow()
+
     private val _countUp = MutableStateFlow(AppearancePrefs.countUp(application))
     val countUp: StateFlow<Boolean> = _countUp.asStateFlow()
 
@@ -596,6 +607,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setWallpaperColors(on: Boolean) {
         AppearancePrefs.setWallpaperColors(app, on)
         _wallpaperColors.value = on
+    }
+
+    fun openAppearance(section: Int = 0) {
+        _appearanceSection.value = section
+        _appearanceOpen.value = true
+    }
+
+    fun showAppearanceSection(section: Int) {
+        _appearanceSection.value = section
+    }
+
+    fun closeAppearance() {
+        _appearanceOpen.value = false
+    }
+
+    fun updateAppearance(change: (Appearance) -> Appearance) {
+        val next = change(_appearance.value)
+        _appearance.value = next
+        AppearancePrefs.setAppearance(app, next)
     }
 
     fun setCountUp(on: Boolean) {
