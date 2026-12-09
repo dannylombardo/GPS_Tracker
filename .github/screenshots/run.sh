@@ -32,4 +32,5 @@ adb shell cmd uimode night no
 python3 .github/screenshots/shoot.py light
 adb shell cmd uimode night yes
 python3 .github/screenshots/shoot.py dark
+python3 .github/screenshots/looks.py
 true

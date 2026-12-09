@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
@@ -73,6 +72,27 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dannylombardo.gpstracker.ui.theme.apple
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.dannylombardo.gpstracker.ui.theme.CardStyle
+import com.dannylombardo.gpstracker.ui.theme.HeaderStyle
+import com.dannylombardo.gpstracker.ui.theme.LocalLayoutStyle
+import com.dannylombardo.gpstracker.ui.theme.NavStyle
 
 /*
  * The app's building blocks, in plain Material 3: top app bars, a navigation bar, filled
@@ -82,9 +102,6 @@ import com.dannylombardo.gpstracker.ui.theme.apple
 
 /** Height of a page's top bar, below the status bar. */
 internal val TopBarHeight = 64.dp
-
-/** Space the navigation bar takes at the bottom, above the system navigation bar. */
-internal val TabBarSpace = 80.dp
 
 /** True inside a top app bar, where icon and text buttons draw flat, as Material bars do. */
 private val LocalInTopBar = compositionLocalOf { false }
@@ -98,7 +115,11 @@ internal fun glassFill(): Color = MaterialTheme.colorScheme.surfaceContainer
 internal fun glassEdge(strong: Boolean = false): BorderStroke =
     BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (strong) 0.8f else 0.5f))
 
-/** A filled Material card. Clickable when [onClick] is given, with a ripple. */
+/**
+ * A card, drawn the way the picked layout says: filled (the default), outlined, raised,
+ * tinted, or flat with a line under it. Always opaque, so a swipe's red background never
+ * shows through. Clickable when [onClick] is given, with a ripple.
+ */
 @Composable
 internal fun GlassCard(
     modifier: Modifier = Modifier,
@@ -110,12 +131,30 @@ internal fun GlassCard(
     Column(
         modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(glassFill())
+            .cardSurface(shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(contentPadding),
         content = content,
     )
+}
+
+/** The card background and edge for the current layout's card style. */
+@Composable
+internal fun Modifier.cardSurface(shape: Shape): Modifier {
+    val scheme = MaterialTheme.colorScheme
+    return when (LocalLayoutStyle.current.cards) {
+        CardStyle.Tonal -> clip(shape).background(scheme.surfaceContainer)
+        CardStyle.Outlined -> clip(shape).background(scheme.surface).border(1.dp, scheme.outlineVariant, shape)
+        CardStyle.Elevated -> shadow(4.dp, shape, clip = false).clip(shape).background(scheme.surfaceContainerLow)
+        CardStyle.Tinted -> clip(shape).background(scheme.primaryContainer.copy(alpha = 0.42f).compositeOver(scheme.surface))
+        CardStyle.Flat -> {
+            val line = scheme.outlineVariant
+            background(scheme.surface).drawBehind {
+                val y = size.height - 0.5.dp.toPx()
+                drawLine(line, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+            }
+        }
+    }
 }
 
 /** A bold coloured card for each screen's headline numbers. */
@@ -183,31 +222,42 @@ internal fun PageScaffold(
     actions: @Composable RowScope.() -> Unit = {},
     bottomSpace: Dp = 0.dp,
     bottomBar: (@Composable BoxScope.() -> Unit)? = null,
+    topTabs: (@Composable () -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val status = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val padding = PaddingValues(top = status + TopBarHeight, bottom = nav + bottomSpace)
+    val tabsHeight = if (topTabs != null) TopTabsHeight else 0.dp
+    val padding = PaddingValues(top = status + TopBarHeight + tabsHeight, bottom = nav + bottomSpace)
+    val header = LocalLayoutStyle.current.header
     Box(modifier.fillMaxSize()) {
         AppBackground()
         content(padding)
-        AppTopBar(
-            title = title,
-            showTitle = showTitle,
-            raised = scrolled,
-            onBack = onBack,
-            actions = actions,
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
+        Column(Modifier.align(Alignment.TopCenter)) {
+            AppTopBar(
+                title = title,
+                // Without large titles on the page, the bar always shows the title.
+                showTitle = showTitle || header != HeaderStyle.Large,
+                centered = header == HeaderStyle.Centered,
+                raised = scrolled,
+                onBack = onBack,
+                actions = actions,
+            )
+            topTabs?.invoke()
+        }
         bottomBar?.invoke(this)
     }
 }
+
+/** Height of the tab row under the top bar, in the Top tabs layout. */
+internal val TopTabsHeight = 48.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AppTopBar(
     title: String,
     showTitle: Boolean,
+    centered: Boolean,
     raised: Boolean,
     onBack: (() -> Unit)?,
     actions: @Composable RowScope.() -> Unit,
@@ -218,33 +268,46 @@ private fun AppTopBar(
         label = "bar",
     )
     val titleAlpha by animateFloatAsState(if (showTitle) 1f else 0f, label = "title")
-    CompositionLocalProvider(LocalInTopBar provides true) {
-        TopAppBar(
-            title = {
-                Text(
-                    title,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.alpha(titleAlpha),
-                )
-            },
-            navigationIcon = {
-                if (onBack != null) {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-                    }
-                }
-            },
-            actions = actions,
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = container,
-                scrolledContainerColor = container,
-                titleContentColor = MaterialTheme.colorScheme.onSurface,
-                navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
-                actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            ),
-            modifier = modifier,
+    val titleContent: @Composable () -> Unit = {
+        Text(
+            title,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.alpha(titleAlpha),
         )
+    }
+    val navigationIcon: @Composable () -> Unit = {
+        if (onBack != null) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+            }
+        }
+    }
+    val colors = TopAppBarDefaults.topAppBarColors(
+        containerColor = container,
+        scrolledContainerColor = container,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+        actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    CompositionLocalProvider(LocalInTopBar provides true) {
+        if (centered) {
+            CenterAlignedTopAppBar(
+                title = titleContent,
+                navigationIcon = navigationIcon,
+                actions = actions,
+                colors = colors,
+                modifier = modifier,
+            )
+        } else {
+            TopAppBar(
+                title = titleContent,
+                navigationIcon = navigationIcon,
+                actions = actions,
+                colors = colors,
+                modifier = modifier,
+            )
+        }
     }
 }
 
@@ -307,11 +370,18 @@ internal fun GlassTextButton(
     }
 }
 
-/** A screen's big title, like a Material large top app bar, with an optional line under it. */
+/**
+ * A screen's big title, like a Material large top app bar, with an optional line under it.
+ * Layouts that keep the title in the top bar show only the line under it.
+ */
 @Composable
 internal fun LargeTitle(title: String, subtitle: String? = null) {
-    Column(Modifier.padding(start = 4.dp, top = 8.dp, bottom = 8.dp)) {
-        Text(title, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
+    val large = LocalLayoutStyle.current.header == HeaderStyle.Large
+    if (!large && subtitle == null) return
+    Column(Modifier.padding(start = 4.dp, top = if (large) 8.dp else 0.dp, bottom = 8.dp)) {
+        if (large) {
+            Text(title, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
+        }
         if (subtitle != null) {
             Text(
                 subtitle,
@@ -326,7 +396,20 @@ internal fun LargeTitle(title: String, subtitle: String? = null) {
 /** One of the navigation bar's destinations. */
 internal class TabItem(val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
 
-/** The Material navigation bar along the bottom, with the pill indicator behind the current tab. */
+/** Room the bottom tab bar takes in the current layout (none for the side rail and top tabs). */
+@Composable
+internal fun tabBarSpace(): Dp = when (LocalLayoutStyle.current.nav) {
+    NavStyle.Bar -> 80.dp
+    NavStyle.IconsOnly -> 64.dp
+    NavStyle.Floating -> 84.dp
+    NavStyle.Rail, NavStyle.Top -> 0.dp
+}
+
+/**
+ * The bottom tab bar in the current layout's style: the Material navigation bar, a slim
+ * icons-only bar, or a floating pill. (The side rail and top tabs are [AppNavigationRail]
+ * and [AppTopTabs].)
+ */
 @Composable
 internal fun AppNavigationBar(
     items: List<TabItem>,
@@ -334,14 +417,144 @@ internal fun AppNavigationBar(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    NavigationBar(modifier = modifier, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+    when (LocalLayoutStyle.current.nav) {
+        NavStyle.Floating -> FloatingTabBar(items, selected, onSelect, modifier)
+        NavStyle.IconsOnly -> SlimTabBar(items, selected, onSelect, modifier)
+        else -> NavigationBar(modifier = modifier, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+            items.forEachIndexed { index, item ->
+                val isSelected = index == selected
+                NavigationBarItem(
+                    selected = isSelected,
+                    onClick = { onSelect(index) },
+                    icon = { Icon(if (isSelected) item.selectedIcon else item.icon, contentDescription = null) },
+                    label = { Text(item.label) },
+                )
+            }
+        }
+    }
+}
+
+/** A short bar of icons; the current tab gets a pill with its name. */
+@Composable
+private fun SlimTabBar(items: List<TabItem>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .navigationBarsPadding()
+                .height(64.dp)
+                .padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            items.forEachIndexed { index, item ->
+                PillTab(item, index == selected, onClick = { onSelect(index) })
+            }
+        }
+    }
+}
+
+/** A rounded tab bar floating over the page with a shadow. */
+@Composable
+private fun FloatingTabBar(items: List<TabItem>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier) {
+    Box(modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shadowElevation = 8.dp,
+            tonalElevation = 3.dp,
+            modifier = Modifier.fillMaxWidth().height(64.dp),
+        ) {
+            Row(
+                Modifier.padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                items.forEachIndexed { index, item ->
+                    PillTab(item, index == selected, onClick = { onSelect(index) })
+                }
+            }
+        }
+    }
+}
+
+/** An icon that grows a coloured pill with its label when it's the current tab. */
+@Composable
+private fun PillTab(item: TabItem, selected: Boolean, onClick: () -> Unit) {
+    val container by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+        label = "pill",
+    )
+    val tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier
+            .clip(CircleShape)
+            .background(container)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = item.label }
+            .animateContentSize()
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(if (selected) item.selectedIcon else item.icon, contentDescription = null, tint = tint)
+        if (selected) {
+            Spacer(Modifier.width(8.dp))
+            Text(item.label, style = MaterialTheme.typography.labelLarge, color = tint, maxLines = 1)
+        }
+    }
+}
+
+/** Tabs down the left edge, Material's navigation rail, with Settings at the bottom. */
+@Composable
+internal fun AppNavigationRail(
+    items: List<TabItem>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    footer: @Composable () -> Unit = {},
+) {
+    NavigationRail(
+        modifier = modifier.fillMaxHeight(),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        windowInsets = WindowInsets.systemBars,
+    ) {
+        Spacer(Modifier.weight(1f))
         items.forEachIndexed { index, item ->
             val isSelected = index == selected
-            NavigationBarItem(
+            NavigationRailItem(
                 selected = isSelected,
                 onClick = { onSelect(index) },
                 icon = { Icon(if (isSelected) item.selectedIcon else item.icon, contentDescription = null) },
-                label = { Text(item.label) },
+                label = { Text(item.label, maxLines = 1) },
+            )
+            Spacer(Modifier.height(4.dp))
+        }
+        Spacer(Modifier.weight(1f))
+        footer()
+    }
+}
+
+/** Tabs in a row under the top bar. */
+@Composable
+internal fun AppTopTabs(items: List<TabItem>, selected: Int, onSelect: (Int) -> Unit, raised: Boolean) {
+    val container by animateColorAsState(
+        if (raised) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface,
+        label = "tabs",
+    )
+    ScrollableTabRow(
+        selectedTabIndex = selected,
+        containerColor = container,
+        edgePadding = 8.dp,
+        modifier = Modifier.fillMaxWidth().height(TopTabsHeight),
+    ) {
+        items.forEachIndexed { index, item ->
+            val isSelected = index == selected
+            Tab(
+                selected = isSelected,
+                onClick = { onSelect(index) },
+                text = { Text(item.label, maxLines = 1) },
+                icon = null,
+                selectedContentColor = MaterialTheme.colorScheme.primary,
+                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -504,7 +717,7 @@ internal fun GroupedSection(
                 modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
             )
         }
-        GlassCard(contentPadding = PaddingValues(vertical = 4.dp), shape = RoundedCornerShape(20.dp), content = content)
+        GlassCard(contentPadding = PaddingValues(vertical = 4.dp), shape = MaterialTheme.shapes.large, content = content)
         if (footer != null) {
             Text(
                 footer,

@@ -2,9 +2,19 @@ package com.dannylombardo.gpstracker.ui
 
 import android.content.Context
 import androidx.core.content.edit
+import com.dannylombardo.gpstracker.ui.theme.AppFont
+import com.dannylombardo.gpstracker.ui.theme.Appearance
+import com.dannylombardo.gpstracker.ui.theme.CardStyle
+import com.dannylombardo.gpstracker.ui.theme.ColorTheme
+import com.dannylombardo.gpstracker.ui.theme.CornerStyle
+import com.dannylombardo.gpstracker.ui.theme.HeaderStyle
+import com.dannylombardo.gpstracker.ui.theme.LayoutStyle
+import com.dannylombardo.gpstracker.ui.theme.NavStyle
+import com.dannylombardo.gpstracker.ui.theme.Spacing
+import com.dannylombardo.gpstracker.ui.theme.TextSize
 import com.dannylombardo.gpstracker.ui.theme.ThemeMode
 
-/** Whether the app follows the phone's light or dark setting, or sticks to one. */
+/** Light or dark, colours, fonts and layout, and the count-up animation. */
 internal object AppearancePrefs {
     private const val FILE = "appearance"
     private const val KEY_THEME = "theme"
@@ -34,5 +44,44 @@ internal object AppearancePrefs {
 
     fun setCountUp(context: Context, on: Boolean) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit { putBoolean(KEY_COUNT_UP, on) }
+    }
+
+    /** Colour theme, fonts and layout. Anything missing or unknown falls back to the original look. */
+    fun appearance(context: Context): Appearance {
+        val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        fun <T : Enum<T>> read(key: String, values: Array<T>, default: T): T {
+            val saved = prefs.getString(key, null)
+            return values.firstOrNull { it.name == saved } ?: default
+        }
+        val d = Appearance()
+        return Appearance(
+            colors = read("colors", ColorTheme.entries.toTypedArray(), d.colors),
+            pureBlack = prefs.getBoolean("pureBlack", d.pureBlack),
+            headingFont = read("headingFont", AppFont.entries.toTypedArray(), d.headingFont),
+            bodyFont = read("bodyFont", AppFont.entries.toTypedArray(), d.bodyFont),
+            textSize = read("textSize", TextSize.entries.toTypedArray(), d.textSize),
+            layout = LayoutStyle(
+                nav = read("nav", NavStyle.entries.toTypedArray(), d.layout.nav),
+                cards = read("cards", CardStyle.entries.toTypedArray(), d.layout.cards),
+                corners = read("corners", CornerStyle.entries.toTypedArray(), d.layout.corners),
+                spacing = read("spacing", Spacing.entries.toTypedArray(), d.layout.spacing),
+                header = read("header", HeaderStyle.entries.toTypedArray(), d.layout.header),
+            ),
+        )
+    }
+
+    fun setAppearance(context: Context, a: Appearance) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit {
+            putString("colors", a.colors.name)
+            putBoolean("pureBlack", a.pureBlack)
+            putString("headingFont", a.headingFont.name)
+            putString("bodyFont", a.bodyFont.name)
+            putString("textSize", a.textSize.name)
+            putString("nav", a.layout.nav.name)
+            putString("cards", a.layout.cards.name)
+            putString("corners", a.layout.corners.name)
+            putString("spacing", a.layout.spacing.name)
+            putString("header", a.layout.header.name)
+        }
     }
 }

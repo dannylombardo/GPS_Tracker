@@ -65,6 +65,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dannylombardo.gpstracker.ui.theme.apple
+import com.dannylombardo.gpstracker.ui.theme.LocalLayoutStyle
+import com.dannylombardo.gpstracker.ui.theme.NavStyle
+import androidx.compose.foundation.layout.Row
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -101,6 +104,10 @@ private sealed interface Page {
     }
 
     data object Cars : Page {
+        override val depth = 2
+    }
+
+    data object Appearance : Page {
         override val depth = 2
     }
 
@@ -142,6 +149,7 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel, racing: RacingVie
     val fuelHistoryList = rememberLazyListState()
     val openedMonths = remember { mutableStateMapOf<YearMonth, Boolean>() }
     val snackbar = remember { SnackbarHostState() }
+    val barSpace = tabBarSpace()
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     LaunchedEffect(Unit) {
@@ -168,7 +176,9 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel, racing: RacingVie
         }
     }
 
+    val appearanceOpen by viewModel.appearanceOpen.collectAsStateWithLifecycle()
     val page = openTripId?.let { Page.Drive(it) } ?: when {
+        appearanceOpen -> Page.Appearance
         binOpen -> Page.Bin
         carsOpen -> Page.Cars
         dayOpen != null -> Page.Day
@@ -184,6 +194,7 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel, racing: RacingVie
             is Page.Drive -> viewModel.closeTrip()
             Page.Bin -> viewModel.closeBin()
             Page.Cars -> viewModel.closeCars()
+            Page.Appearance -> viewModel.closeAppearance()
             Page.Day -> viewModel.closeDay()
             Page.AllDrives -> viewModel.closeHistory()
             Page.AllFillUps -> viewModel.closeFuelHistory()
@@ -216,6 +227,7 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel, racing: RacingVie
             when (shownPage) {
                 is Page.Drive -> DriveDetailScreen(tripId = shownPage.tripId, viewModel = viewModel, onBack = viewModel::closeTrip)
                 Page.Cars -> CarsScreen(viewModel = viewModel, onBack = viewModel::closeCars)
+                Page.Appearance -> AppearanceScreen(viewModel, onBack = viewModel::closeAppearance)
                 Page.Day -> DayScreen(viewModel, onBack = viewModel::closeDay)
                 Page.AllDrives -> AllDrivesScreen(viewModel, historyList, openedWeeks, onBack = viewModel::closeHistory)
                 Page.AllFillUps -> AllFillUpsScreen(viewModel, fuelHistoryList, openedMonths, onBack = viewModel::closeFuelHistory)
@@ -275,7 +287,7 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel, racing: RacingVie
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 // Clear of the navigation bar when it's showing.
-                .padding(bottom = if (page == Page.Tabs) TabBarSpace + 80.dp else 8.dp),
+                .padding(bottom = if (page == Page.Tabs) barSpace + 80.dp else 8.dp),
         ) { data ->
             Snackbar(
                 data,
@@ -314,11 +326,23 @@ private fun TabsPage(
     val scrolled by list.scrolledState()
     val titleGone by list.largeTitleGoneState()
     val items = remember { Tab.entries.map { TabItem(it.label, it.icon, it.selectedIcon) } }
+    val nav = LocalLayoutStyle.current.nav
+    val barSpace = tabBarSpace()
+    Row(Modifier.fillMaxSize()) {
+    if (nav == NavStyle.Rail) {
+        AppNavigationRail(items = items, selected = tab.ordinal, onSelect = { onTab(Tab.entries[it]) })
+    }
     PageScaffold(
         title = tab.label,
         scrolled = scrolled,
         showTitle = titleGone,
-        bottomSpace = if (tab == Tab.Garage || tab == Tab.Stats || tab == Tab.Racing) TabBarSpace else TabBarSpace + 72.dp,
+        modifier = Modifier.weight(1f),
+        bottomSpace = if (tab == Tab.Garage || tab == Tab.Stats || tab == Tab.Racing) barSpace else barSpace + 72.dp,
+        topTabs = if (nav == NavStyle.Top) {
+            { AppTopTabs(items, tab.ordinal, onSelect = { onTab(Tab.entries[it]) }, raised = scrolled) }
+        } else {
+            null
+        },
         actions = {
             GlassIconButton(Icons.Rounded.Settings, contentDescription = "Settings", onClick = viewModel::openSettings)
         },
@@ -341,15 +365,17 @@ private fun TabsPage(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .navigationBarsPadding()
-                        .padding(end = 16.dp, bottom = TabBarSpace + 16.dp),
+                        .padding(end = 16.dp, bottom = barSpace + 16.dp),
                 )
             }
-            AppNavigationBar(
-                items = items,
-                selected = tab.ordinal,
-                onSelect = { onTab(Tab.entries[it]) },
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
+            if (nav != NavStyle.Rail && nav != NavStyle.Top) {
+                AppNavigationBar(
+                    items = items,
+                    selected = tab.ordinal,
+                    onSelect = { onTab(Tab.entries[it]) },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
         },
     ) { padding ->
         Crossfade(targetState = tab, label = "tab") { shown ->
@@ -361,5 +387,6 @@ private fun TabsPage(
                 Tab.Racing -> RacingScreen(racing, racingList, padding)
             }
         }
+    }
     }
 }

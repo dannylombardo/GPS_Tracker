@@ -122,5 +122,6 @@ def tour(suffix):
     adb("shell", "am", "force-stop", PKG)
 
 
-mode = sys.argv[1] if len(sys.argv) > 1 else "light"
-tour(mode)
+if __name__ == "__main__":
+    mode = sys.argv[1] if len(sys.argv) > 1 else "light"
+    tour(mode)

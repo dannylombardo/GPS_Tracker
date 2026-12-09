@@ -22,6 +22,9 @@ import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.FontDownload
+import androidx.compose.material.icons.rounded.DashboardCustomize
+import com.dannylombardo.gpstracker.ui.theme.LayoutPreset
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -41,6 +44,7 @@ import com.dannylombardo.gpstracker.ui.theme.apple
 internal fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val wallpaperColors by viewModel.wallpaperColors.collectAsStateWithLifecycle()
+    val appearance by viewModel.appearance.collectAsStateWithLifecycle()
     val countUp by viewModel.countUp.collectAsStateWithLifecycle()
     val stationSpotting by viewModel.stationSpotting.collectAsStateWithLifecycle()
     val cars by viewModel.cars.collectAsStateWithLifecycle()
@@ -83,17 +87,37 @@ internal fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                         icons = listOf(Icons.Rounded.BrightnessAuto, Icons.Rounded.LightMode, Icons.Rounded.DarkMode),
                     )
                 }
-                if (dynamicColorSupported) {
-                    RowDivider(inset = 16.dp)
-                    GroupedRow(
-                        "Wallpaper colours",
-                        icon = Icons.Rounded.Palette,
-                        iconColor = MaterialTheme.colorScheme.primary,
-                        subtitle = if (wallpaperColors) "Colours from your wallpaper (Material You)" else "Racing red",
-                        onClick = { viewModel.setWallpaperColors(!wallpaperColors) },
-                        trailing = { AppSwitch(checked = wallpaperColors, onCheckedChange = viewModel::setWallpaperColors) },
-                    )
-                }
+                RowDivider(inset = 16.dp)
+                GroupedRow(
+                    "Colours",
+                    icon = Icons.Rounded.Palette,
+                    iconColor = MaterialTheme.colorScheme.primary,
+                    value = if (wallpaperColors && dynamicColorSupported) "Wallpaper" else appearance.colors.label,
+                    showChevron = true,
+                    onClick = { viewModel.openAppearance(0) },
+                )
+                RowDivider()
+                GroupedRow(
+                    "Fonts",
+                    icon = Icons.Rounded.FontDownload,
+                    iconColor = MaterialTheme.apple.indigo,
+                    value = if (appearance.headingFont == appearance.bodyFont) {
+                        appearance.headingFont.label
+                    } else {
+                        "${appearance.headingFont.label} + ${appearance.bodyFont.label}"
+                    },
+                    showChevron = true,
+                    onClick = { viewModel.openAppearance(1) },
+                )
+                RowDivider()
+                GroupedRow(
+                    "Layout",
+                    icon = Icons.Rounded.DashboardCustomize,
+                    iconColor = MaterialTheme.apple.teal,
+                    value = LayoutPreset.matching(appearance.layout)?.label ?: "Custom",
+                    showChevron = true,
+                    onClick = { viewModel.openAppearance(2) },
+                )
                 RowDivider(inset = 16.dp)
                 GroupedRow(
                     "Count up kilometres",
