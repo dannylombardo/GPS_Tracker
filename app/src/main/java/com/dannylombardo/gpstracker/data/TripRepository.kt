@@ -3,6 +3,7 @@ package com.dannylombardo.gpstracker.data
 import android.content.Context
 import com.dannylombardo.gpstracker.tracking.Fix
 import com.dannylombardo.gpstracker.tracking.IdleTail
+import com.dannylombardo.gpstracker.tracking.TripDistanceTracker
 import kotlinx.coroutines.flow.Flow
 
 class TripRepository(private val dao: TripDao) {
@@ -100,8 +101,18 @@ class TripRepository(private val dao: TripDao) {
         topSpeedMetersPerSecond: Double?,
         minDistanceMeters: Double,
         fallbackEndTime: Long,
+        endAtMillis: Long? = null,
     ): Pair<Boolean, List<Fix>> {
         val route = dao.allRoutePoints(tripId).map { it.toFix() }
+        if (endAtMillis != null) {
+            // A known end point (the car's Bluetooth dropping, checked against GPS): the
+            // drive ends right there, and anything recorded after it (walking away) is cut.
+            val kept = route.filter { it.timeMillis <= endAtMillis }
+            val after = route.drop((kept.size - 1).coerceAtLeast(0)).takeIf { kept.isNotEmpty() } ?: route
+            val tailMeters = after.zipWithNext { a, b -> TripDistanceTracker.distanceBetween(a, b) }.sum()
+            val distance = (distanceMeters - tailMeters).coerceAtLeast(0.0)
+            return finishTrip(tripId, endAtMillis, distance, topSpeedMetersPerSecond, minDistanceMeters) to kept
+        }
         val end = IdleTail.find(route)
         val kept = route.take(end.keepCount)
         val endTime = kept.lastOrNull()?.timeMillis ?: fallbackEndTime

@@ -30,6 +30,7 @@ class TripDistanceTracker(
     private val maxSpeedMetersPerSecond: Double = 70.0,
     private val movementRadiusMeters: Double = 75.0,
     private val movingSpeedMetersPerSecond: Float = 3f,
+    private val drivingSpeedMetersPerSecond: Double = 4.0,
 ) {
     var distanceMeters: Double = 0.0
         private set
@@ -44,6 +45,16 @@ class TripDistanceTracker(
     var topSpeedMetersPerSecond: Double = 0.0
         private set
 
+    /**
+     * When GPS last showed the car going at driving speed ([drivingSpeedMetersPerSecond],
+     * faster than anyone walks) on two fixes in a row. Used to check that a "left the car"
+     * signal (Bluetooth dropping, the motion sensors) really means the drive is over.
+     */
+    var lastDrivingMillis: Long = startTimeMillis
+        private set
+
+    private var previousWasDriving = false
+
     private var lastCounted: Fix? = null
     private var anchor: Fix? = null
     private var previousSpeed: Double? = null
@@ -54,7 +65,10 @@ class TripDistanceTracker(
         this.topSpeedMetersPerSecond = topSpeedMetersPerSecond
         lastCounted = lastFix
         anchor = lastFix
-        if (lastFix != null) lastMovementMillis = max(lastMovementMillis, lastFix.timeMillis)
+        if (lastFix != null) {
+            lastMovementMillis = max(lastMovementMillis, lastFix.timeMillis)
+            lastDrivingMillis = max(lastDrivingMillis, lastFix.timeMillis)
+        }
     }
 
     /** Returns true when [fix] counted towards the distance and should be saved to the route. */
@@ -64,6 +78,7 @@ class TripDistanceTracker(
         val previous = lastCounted
         if (previous == null) {
             recordSpeed(fix.speedMetersPerSecond?.toDouble())
+            previousWasDriving = (fix.speedMetersPerSecond ?: 0f) >= drivingSpeedMetersPerSecond
             lastCounted = fix
             anchor = fix
             lastMovementMillis = max(lastMovementMillis, fix.timeMillis)
@@ -76,7 +91,11 @@ class TripDistanceTracker(
         if (step / seconds > maxSpeedMetersPerSecond) return false
 
         val speed = fix.speedMetersPerSecond
-        recordSpeed(speed?.toDouble() ?: if (step >= minStepMeters) step / seconds else null)
+        val effectiveSpeed = speed?.toDouble() ?: if (step >= minStepMeters) step / seconds else null
+        recordSpeed(effectiveSpeed)
+        val driving = effectiveSpeed != null && effectiveSpeed >= drivingSpeedMetersPerSecond
+        if (driving && previousWasDriving) lastDrivingMillis = max(lastDrivingMillis, fix.timeMillis)
+        previousWasDriving = driving
 
         // Parked indoors or in a garage, GPS wanders by tens of metres while reporting
         // no speed at all. A jump that's within the fixes' own error and comes with

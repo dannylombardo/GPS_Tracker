@@ -8,15 +8,20 @@ import android.content.Intent
 import android.os.Build
 
 /**
- * Starts a drive the moment the phone connects to a car's Bluetooth (car stereo or
- * hands-free kit), and treats it disconnecting as leaving the car. GPS still confirms
- * the car is actually moving before a drive is saved, so sitting in the driveway with
- * the radio on doesn't count. Needs "Nearby devices" access on Android 12 and later.
+ * Starts checking for a drive the moment the phone connects to a car's Bluetooth (car
+ * stereo or hands-free kit). GPS still confirms the car is actually moving before a drive
+ * is saved, so sitting in the driveway with the radio on doesn't count.
+ *
+ * Disconnecting is only a hint that we may have left the car: it also happens when a
+ * passenger's phone takes the car's Bluetooth over. The drive only ends if GPS agrees the
+ * car stopped (see [DriveExit]). Can be turned off in Settings, and needs "Nearby devices"
+ * access on Android 12 and later.
  */
 class CarBluetoothReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (!TrackingPrefs.isAutoTrackEnabled(context)) return
+        if (!TrackingPrefs.isCarBluetoothEnabled(context)) return
         if (!Permissions.hasBluetooth(context)) return
         val device = intent.device() ?: return
         if (!isCarAudio(device)) return
@@ -25,7 +30,7 @@ class CarBluetoothReceiver : BroadcastReceiver() {
             BluetoothDevice.ACTION_ACL_CONNECTED ->
                 DriveTrackingService.vehicleEntered(context, DriveTrigger.BLUETOOTH)
             BluetoothDevice.ACTION_ACL_DISCONNECTED ->
-                if (DriveState.isServiceRunning) DriveTrackingService.vehicleExited(context)
+                if (DriveState.isServiceRunning) DriveTrackingService.vehicleExited(context, fromBluetooth = true)
         }
     }
 

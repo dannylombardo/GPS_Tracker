@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.rounded.Bluetooth
 import com.dannylombardo.gpstracker.tracking.Permissions
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -49,6 +51,7 @@ internal fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
     val appearance by viewModel.appearance.collectAsStateWithLifecycle()
     val countUp by viewModel.countUp.collectAsStateWithLifecycle()
     val stationSpotting by viewModel.stationSpotting.collectAsStateWithLifecycle()
+    val carBluetooth by viewModel.carBluetooth.collectAsStateWithLifecycle()
     val cars by viewModel.cars.collectAsStateWithLifecycle()
     val binnedTrips by viewModel.binnedTrips.collectAsStateWithLifecycle()
     val binnedFuelUps by viewModel.binnedFuelUps.collectAsStateWithLifecycle()
@@ -147,24 +150,36 @@ internal fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
 
             GroupedSection(
                 header = "Tracking",
-                footer = "With Nearby devices allowed, a drive starts the moment your phone connects to your car's " +
-                    "Bluetooth. Without it, drives still start on their own once the phone notices you're driving.",
+                footer = when {
+                    !carBluetooth -> "Off: drives start once the phone notices you're driving, and your car's " +
+                        "Bluetooth is ignored."
+                    !permissions.bluetooth -> "With Nearby devices allowed, a drive starts being checked the moment " +
+                        "your phone connects to your car's Bluetooth. Without it, drives still start on their own " +
+                        "once the phone notices you're driving."
+                    else -> "Connecting to your car starts a GPS check for a drive. Bluetooth disconnecting " +
+                        "(like when a passenger's phone takes over) only ends a drive once GPS shows the car " +
+                        "has stopped."
+                },
             ) {
                 GroupedRow(
                     "Car Bluetooth",
                     icon = Icons.Rounded.Bluetooth,
                     iconColor = MaterialTheme.apple.blue,
-                    subtitle = if (permissions.bluetooth) "Starts drives when your car connects" else "Nearby devices not allowed",
-                    value = if (permissions.bluetooth) "On" else null,
-                    trailing = if (permissions.bluetooth) {
-                        null
-                    } else {
-                        {
-                            TintedButton(
-                                "Allow",
-                                onClick = { askBluetooth.launch(Permissions.bluetoothPermissions) },
-                                modifier = Modifier.height(36.dp),
-                            )
+                    subtitle = when {
+                        !carBluetooth -> "Not used for drives"
+                        permissions.bluetooth -> "Starts drives when your car connects"
+                        else -> "Nearby devices not allowed"
+                    },
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (carBluetooth && !permissions.bluetooth) {
+                                TintedButton(
+                                    "Allow",
+                                    onClick = { askBluetooth.launch(Permissions.bluetoothPermissions) },
+                                    modifier = Modifier.height(36.dp),
+                                )
+                            }
+                            AppSwitch(checked = carBluetooth, onCheckedChange = viewModel::setCarBluetooth)
                         }
                     },
                 )
