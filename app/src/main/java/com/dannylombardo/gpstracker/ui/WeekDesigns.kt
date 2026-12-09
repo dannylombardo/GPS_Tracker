@@ -419,7 +419,7 @@ private fun OdometerDigits(meters: Double, tenthsColor: Color) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val digitSp = with(density) {
-        val room = maxWidth - 40.dp - 6 * 17.dp
+        val room = maxWidth - 40.dp - 17.dp * 6
         (room / (6 * 0.62f)).coerceIn(12.dp, 32.dp).toSp()
     }
     Row(verticalAlignment = Alignment.Bottom) {
