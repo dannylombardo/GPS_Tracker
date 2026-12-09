@@ -24,8 +24,9 @@ time on the drive's page. Tapping the notification itself opens that page.
 
 Tap any drive to open its page:
 
-- The route on an OpenStreetMap map (no API key), with green and red dots where it started and
-  ended. Tap the map to open it full screen and pan or zoom. Map tiles are only downloaded while
+- The route on a sharp vector map in a clean Google-Maps-like style, light and dark (MapLibre with
+  OpenFreeMap tiles from OpenStreetMap data, no account or API key), with green and red dots where it
+  started and ended. Tap the map to open it full screen and pan or zoom. Map tiles are only downloaded while
   the map is on screen, and are cached on the phone.
 - Distance, start and end time, and duration.
 - Average speed (distance over the whole time from start to end, stops included), top speed (the

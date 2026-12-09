@@ -448,7 +448,7 @@ private fun SpeedLegend(modifier: Modifier = Modifier) {
 @Composable
 private fun MapAttribution(modifier: Modifier = Modifier) {
     Text(
-        "© OpenStreetMap contributors",
+        MAP_ATTRIBUTION,
         style = MaterialTheme.typography.labelSmall,
         color = Color(0xFF333333),
         modifier = modifier
