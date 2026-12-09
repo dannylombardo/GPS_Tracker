@@ -20,6 +20,7 @@ import com.dannylombardo.gpstracker.R
 import com.dannylombardo.gpstracker.data.RoutePoint
 import com.dannylombardo.gpstracker.data.CarRepository
 import com.dannylombardo.gpstracker.data.TripRepository
+import com.dannylombardo.gpstracker.data.toFix
 import com.dannylombardo.gpstracker.garage.GarageIntents
 import com.dannylombardo.gpstracker.garage.GarageReminders
 import com.dannylombardo.gpstracker.ui.MainActivity
@@ -56,6 +57,9 @@ import java.util.Locale
  *   (so a long red light or a drive-through doesn't split a trip), or
  * - the car hasn't moved for [STATIONARY_TIMEOUT_MS], in case the exit event never comes, or
  * - the drive is ended by hand.
+ *
+ * Either way the saved drive ends where the car last moved (see [IdleTail]), so time
+ * spent parked or walking away before the drive was closed doesn't count.
  *
  * Once a drive ends, its stops are checked against OpenStreetMap's gas stations so
  * a fill-up can be logged.
@@ -379,10 +383,9 @@ class DriveTrackingService : LifecycleService() {
         val distance = tracker?.distanceMeters ?: 0.0
         val topSpeed = tracker?.topSpeedMetersPerSecond?.takeIf { it > 0 }
         if (id != null) {
+            // The drive ends where the car last moved, not minutes later when we noticed.
             val (kept, route) = writeLock.withLock {
-                val route = repository.routePoints(id).map { it.toFix() }
-                val endTime = route.lastOrNull()?.timeMillis ?: System.currentTimeMillis()
-                repository.finishTrip(id, endTime, distance, topSpeed, MIN_TRIP_METERS) to route
+                repository.finishRecordedTrip(id, distance, topSpeed, MIN_TRIP_METERS, System.currentTimeMillis())
             }
             if (kept) DriverCheck.ask(this, id, distance)
             DriveState.setLive(null)
@@ -565,5 +568,3 @@ class DriveTrackingService : LifecycleService() {
         }
     }
 }
-
-private fun RoutePoint.toFix() = Fix(latitude, longitude, time, accuracyMeters, speedMetersPerSecond)

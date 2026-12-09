@@ -1,6 +1,8 @@
 package com.dannylombardo.gpstracker.data
 
 import android.content.Context
+import com.dannylombardo.gpstracker.tracking.Fix
+import com.dannylombardo.gpstracker.tracking.IdleTail
 import kotlinx.coroutines.flow.Flow
 
 class TripRepository(private val dao: TripDao) {
@@ -77,17 +79,54 @@ class TripRepository(private val dao: TripDao) {
             now - lastSeen <= windowMillis
         }
 
-    /** Closes trips left open by a crash or a killed process, ending them at their last fix. */
+    /** Closes trips left open by a crash or a killed process, ending them where the car last moved. */
     suspend fun closeAbandonedTrips(exceptTripId: Long?, minDistanceMeters: Double) {
         dao.unfinishedTrips()
             .filter { it.id != exceptTripId }
             .forEach { trip ->
-                val endTime = dao.lastPoint(trip.id)?.time ?: trip.startTime
-                finishTrip(trip.id, endTime, trip.distanceMeters, trip.topSpeedMetersPerSecond, minDistanceMeters)
+                finishRecordedTrip(trip.id, trip.distanceMeters, trip.topSpeedMetersPerSecond, minDistanceMeters, trip.startTime)
             }
     }
+
+    /**
+     * Closes a drive the phone recorded, cutting off any time at the end that wasn't
+     * driving (parked, walking away from the car), see [IdleTail]. Those points stay
+     * saved but fall after the end time, so they're no longer part of the drive's
+     * route, time or distance. Returns whether the drive was kept, and its route.
+     */
+    suspend fun finishRecordedTrip(
+        tripId: Long,
+        distanceMeters: Double,
+        topSpeedMetersPerSecond: Double?,
+        minDistanceMeters: Double,
+        fallbackEndTime: Long,
+    ): Pair<Boolean, List<Fix>> {
+        val route = dao.allRoutePoints(tripId).map { it.toFix() }
+        val end = IdleTail.find(route)
+        val kept = route.take(end.keepCount)
+        val endTime = kept.lastOrNull()?.timeMillis ?: fallbackEndTime
+        val distance = (distanceMeters - end.tailMeters).coerceAtLeast(0.0)
+        return finishTrip(tripId, endTime, distance, topSpeedMetersPerSecond, minDistanceMeters) to kept
+    }
+
+    /**
+     * One-time fix for drives saved before the idle tail was cut off: moves each one's
+     * end back to where the car last moved. Nothing is deleted, and a drive that's
+     * already right is left alone, so running it again changes nothing.
+     * Returns the ids of the drives that changed.
+     */
+    suspend fun trimIdleTails(): List<Long> =
+        dao.recordedFinishedTrips().mapNotNull { trip ->
+            val route = dao.routePoints(trip.id).map { it.toFix() }
+            val end = IdleTail.find(route)
+            if (!end.trims(route.size)) return@mapNotNull null
+            dao.setEnd(trip.id, end.endTimeMillis, (trip.distanceMeters - end.tailMeters).coerceAtLeast(0.0))
+            trip.id
+        }
 
     companion object {
         fun get(context: Context) = TripRepository(AppDatabase.get(context).tripDao())
     }
 }
+
+fun RoutePoint.toFix() = Fix(latitude, longitude, time, accuracyMeters, speedMetersPerSecond)

@@ -93,6 +93,12 @@ class GarageRepository private constructor(context: Context) {
         }
     }
 
+    /** Throws away the analysis of drives whose data changed, and analyses them again. */
+    suspend fun reanalyse(tripIds: List<Long>) {
+        analyseLock.withLock { tripIds.chunked(400).forEach { dao.deleteInsights(it) } }
+        analyseAll()
+    }
+
     /** Analyses every finished drive in the database (used after a drive ends, outside the app). */
     suspend fun analyseAll() {
         analysePending(tripDao.observeFinishedTrips().first())

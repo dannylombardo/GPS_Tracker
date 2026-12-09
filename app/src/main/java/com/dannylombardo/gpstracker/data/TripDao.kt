@@ -44,11 +44,29 @@ interface TripDao {
     @Query("SELECT * FROM trips WHERE endTime IS NULL ORDER BY startTime DESC")
     suspend fun unfinishedTrips(): List<Trip>
 
-    @Query("SELECT * FROM route_points WHERE tripId = :tripId ORDER BY time DESC LIMIT 1")
+    // A finished drive's route stops at its end time: points recorded after the car
+    // stopped (parked, walking away) are kept but aren't part of the drive.
+    @Query(
+        "SELECT * FROM route_points WHERE tripId = :tripId AND time <= " +
+            "COALESCE((SELECT endTime FROM trips WHERE id = :tripId), time) ORDER BY time DESC LIMIT 1",
+    )
     suspend fun lastPoint(tripId: Long): RoutePoint?
 
-    @Query("SELECT * FROM route_points WHERE tripId = :tripId ORDER BY time")
+    @Query(
+        "SELECT * FROM route_points WHERE tripId = :tripId AND time <= " +
+            "COALESCE((SELECT endTime FROM trips WHERE id = :tripId), time) ORDER BY time",
+    )
     suspend fun routePoints(tripId: Long): List<RoutePoint>
+
+    /** Every point recorded for the trip, including any after its end time. */
+    @Query("SELECT * FROM route_points WHERE tripId = :tripId ORDER BY time")
+    suspend fun allRoutePoints(tripId: Long): List<RoutePoint>
+
+    @Query("UPDATE trips SET endTime = :endTime, distanceMeters = :distanceMeters WHERE id = :tripId")
+    suspend fun setEnd(tripId: Long, endTime: Long, distanceMeters: Double)
+
+    @Query("SELECT * FROM trips WHERE endTime IS NOT NULL AND isManual = 0")
+    suspend fun recordedFinishedTrips(): List<Trip>
 
     @Query("SELECT * FROM trips WHERE id = :tripId")
     suspend fun trip(tripId: Long): Trip?
