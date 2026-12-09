@@ -25,6 +25,8 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.FontDownload
 import androidx.compose.material.icons.rounded.DashboardCustomize
 import com.dannylombardo.gpstracker.ui.theme.LayoutPreset
+import com.dannylombardo.gpstracker.ui.theme.DesignSet
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -117,6 +119,16 @@ internal fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                     value = LayoutPreset.matching(appearance.layout)?.label ?: "Custom",
                     showChevron = true,
                     onClick = { viewModel.openAppearance(2) },
+                )
+                RowDivider()
+                GroupedRow(
+                    "Designs",
+                    icon = Icons.Rounded.AutoAwesome,
+                    iconColor = MaterialTheme.apple.racing,
+                    subtitle = "Different looks for the week card, drives and fuel",
+                    value = DesignSet.matching(appearance.designs)?.label ?: "Mixed",
+                    showChevron = true,
+                    onClick = { viewModel.openAppearance(3) },
                 )
                 RowDivider(inset = 16.dp)
                 GroupedRow(

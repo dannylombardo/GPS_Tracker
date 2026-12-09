@@ -1,5 +1,13 @@
 package com.dannylombardo.gpstracker.ui
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.foundation.shape.CircleShape
+import com.dannylombardo.gpstracker.ui.theme.LocalDesigns
+import com.dannylombardo.gpstracker.ui.theme.FuelCardDesign
+import com.dannylombardo.gpstracker.ui.theme.FuelRowDesign
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -162,33 +170,10 @@ private fun EconomyCard(economy: FuelEconomy.Summary, latest: FuelUp?, title: St
             val average = economy.averageLitresPer100Km
             if (average != null) {
                 val stretches = economy.intervals.count { it.litresPer100Km != null }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    // An economy gauge: green when frugal, amber, then red when thirsty.
-                    val top = gaugeMax(maxOf(average * 1.4, 15.0), 5.0, 15.0)
-                    Gauge(
-                        value = average.toFloat(),
-                        max = top,
-                        valueText = consumptionNumber(average),
-                        unit = "L/100km",
-                        zones = listOf(
-                            GaugeZone(0f, 7f, Color(0xFF7CFFB2).copy(alpha = 0.85f)),
-                            GaugeZone(7f, 11f, Color.White.copy(alpha = 0.55f)),
-                            GaugeZone(11f, top, Color(0xFF5A0000).copy(alpha = 0.6f)),
-                        ),
-                        majorStep = top / 5,
-                        content = onHero,
-                        needle = onHero,
-                        modifier = Modifier.weight(1.1f),
-                    )
-                    Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Real economy", style = MaterialTheme.typography.labelMedium, color = onHero.copy(alpha = 0.8f))
-                        BigNumber(consumptionNumber(average), "L", color = onHero, style = MaterialTheme.typography.displaySmall)
-                        Text(
-                            "Measured over $stretches full " + if (stretches == 1) "tank" else "tanks",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = onHero.copy(alpha = 0.75f),
-                        )
-                    }
+                when (LocalDesigns.current.fuelCard) {
+                    FuelCardDesign.Classic -> GaugeEconomy(average, stretches, onHero)
+                    FuelCardDesign.BigNumber -> BigNumberEconomy(average, stretches, onHero)
+                    FuelCardDesign.Meter -> MeterEconomy(average, stretches, onHero)
                 }
             } else {
                 Text(
@@ -225,6 +210,110 @@ private fun EconomyCard(economy: FuelEconomy.Summary, latest: FuelUp?, title: St
                     Modifier.weight(1f),
                 )
             }
+        }
+    }
+}
+
+/** The original economy design: a gauge dial beside the big number. */
+@Composable
+private fun GaugeEconomy(average: Double, stretches: Int, onHero: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        // An economy gauge: green when frugal, amber, then red when thirsty.
+        val top = gaugeMax(maxOf(average * 1.4, 15.0), 5.0, 15.0)
+        Gauge(
+            value = average.toFloat(),
+            max = top,
+            valueText = consumptionNumber(average),
+            unit = "L/100km",
+            zones = listOf(
+                GaugeZone(0f, 7f, Color(0xFF7CFFB2).copy(alpha = 0.85f)),
+                GaugeZone(7f, 11f, Color.White.copy(alpha = 0.55f)),
+                GaugeZone(11f, top, Color(0xFF5A0000).copy(alpha = 0.6f)),
+            ),
+            majorStep = top / 5,
+            content = onHero,
+            needle = onHero,
+            modifier = Modifier.weight(1.1f),
+        )
+        Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Real economy", style = MaterialTheme.typography.labelMedium, color = onHero.copy(alpha = 0.8f))
+            BigNumber(consumptionNumber(average), "L", color = onHero, style = MaterialTheme.typography.displaySmall)
+            Text(
+                "Measured over $stretches full " + if (stretches == 1) "tank" else "tanks",
+                style = MaterialTheme.typography.bodySmall,
+                color = onHero.copy(alpha = 0.75f),
+            )
+        }
+    }
+}
+
+/** The verdict on an economy figure, and its colour on the fuel card. */
+private fun verdict(average: Double): Pair<String, Color> = when {
+    average < 7 -> "Frugal" to Color(0xFF7CFFB2)
+    average < 11 -> "About average" to Color.White
+    else -> "Thirsty" to Color(0xFFFFB4A8)
+}
+
+/** Just the number, big, with a verdict pill. */
+@Composable
+private fun BigNumberEconomy(average: Double, stretches: Int, onHero: Color) {
+    val (word, tone) = verdict(average)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        BigNumber(consumptionNumber(average), "L/100km", color = onHero, style = MaterialTheme.typography.displayLarge)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier
+                    .background(onHero.copy(alpha = 0.16f), CircleShape)
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(8.dp).background(tone, CircleShape))
+                Spacer(Modifier.width(8.dp))
+                Text(word, style = MaterialTheme.typography.labelLarge, color = onHero)
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(
+                "over $stretches full " + if (stretches == 1) "tank" else "tanks",
+                style = MaterialTheme.typography.bodySmall,
+                color = onHero.copy(alpha = 0.75f),
+            )
+        }
+    }
+}
+
+/** A green-to-red bar with a marker where the car sits. */
+@Composable
+private fun MeterEconomy(average: Double, stretches: Int, onHero: Color) {
+    val top = gaugeMax(maxOf(average * 1.4, 15.0), 5.0, 15.0)
+    val (word, _) = verdict(average)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            BigNumber(consumptionNumber(average), "L/100km", color = onHero, style = MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))
+            Text(word, style = MaterialTheme.typography.titleMedium, color = onHero, modifier = Modifier.padding(bottom = 6.dp))
+        }
+        Canvas(Modifier.fillMaxWidth().height(28.dp)) {
+            val barTop = 10.dp.toPx()
+            val barHeight = 12.dp.toPx()
+            drawRoundRect(
+                Brush.horizontalGradient(listOf(Color(0xFF7CFFB2), Color(0xFFFFF59D), Color(0xFFFFB74D), Color(0xFF5A0000))),
+                topLeft = Offset(0f, barTop),
+                size = Size(size.width, barHeight),
+                cornerRadius = CornerRadius(barHeight / 2),
+            )
+            val x = (size.width * (average / top).toFloat()).coerceIn(barHeight / 2, size.width - barHeight / 2)
+            drawCircle(onHero, radius = 11.dp.toPx(), center = Offset(x, barTop + barHeight / 2))
+            drawCircle(Color.Black.copy(alpha = 0.55f), radius = 5.dp.toPx(), center = Offset(x, barTop + barHeight / 2))
+        }
+        Row(Modifier.fillMaxWidth()) {
+            Text("0", style = MaterialTheme.typography.labelSmall, color = onHero.copy(alpha = 0.75f))
+            Spacer(Modifier.weight(1f))
+            Text(
+                "measured over $stretches full " + if (stretches == 1) "tank" else "tanks",
+                style = MaterialTheme.typography.labelSmall,
+                color = onHero.copy(alpha = 0.75f),
+            )
+            Spacer(Modifier.weight(1f))
+            Text(String.format(java.util.Locale.getDefault(), "%.0f", top), style = MaterialTheme.typography.labelSmall, color = onHero.copy(alpha = 0.75f))
         }
     }
 }
@@ -349,7 +438,11 @@ private fun FuelStatsSection(economy: FuelEconomy.Summary) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun FuelUpRow(fuelUp: FuelUp, stats: FuelEconomy.FuelUpStats?, carName: String? = null, onClick: (() -> Unit)?) {
-    GlassCard(onClick = onClick, contentPadding = PaddingValues(0.dp)) { FuelUpRowContent(fuelUp, stats, carName) }
+    when (val design = LocalDesigns.current.fuelRow) {
+        FuelRowDesign.Classic ->
+            GlassCard(onClick = onClick, contentPadding = PaddingValues(0.dp)) { FuelUpRowContent(fuelUp, stats, carName) }
+        else -> AltFuelUpRow(design, fuelUp, stats, carName, onClick)
+    }
 }
 
 @Composable

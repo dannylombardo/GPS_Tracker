@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -43,6 +44,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.dannylombardo.gpstracker.data.RouteProfile
 import com.dannylombardo.gpstracker.ui.theme.RouteColors
+import com.dannylombardo.gpstracker.ui.theme.BarDesign
+import com.dannylombardo.gpstracker.ui.theme.LocalDesigns
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Locale
@@ -60,6 +63,7 @@ internal fun WeekBars(
     labelColor: Color,
     modifier: Modifier = Modifier,
     onDayClick: ((Int) -> Unit)? = null,
+    design: BarDesign = LocalDesigns.current.bars,
 ) {
     val max = dailyMeters.maxOrNull()?.takeIf { it > 0 } ?: 1.0
     val days = remember { DayOfWeek.entries.map { it.getDisplayName(TextStyle.NARROW, Locale.getDefault()) } }
@@ -96,30 +100,68 @@ internal fun WeekBars(
                     style = MaterialTheme.typography.labelSmall,
                     color = labelColor,
                 )
-                Box(
-                    Modifier
-                        .padding(vertical = 4.dp)
-                        .width(20.dp)
-                        .weight(1f, fill = true)
-                        .background(trackColor, RoundedCornerShape(8.dp)),
-                    contentAlignment = Alignment.BottomCenter,
-                ) {
-                    val fraction = (meters / max).toFloat() * growth.value
-                    if (meters > 0) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .fillMaxHeight(fraction.coerceIn(0.08f, 1f))
-                                .background(barColor, RoundedCornerShape(8.dp)),
-                        )
-                    }
-                }
+                DayBar(
+                    fraction = (meters / max).toFloat() * growth.value,
+                    hasDistance = meters > 0,
+                    barColor = barColor,
+                    trackColor = trackColor,
+                    design = design,
+                    modifier = Modifier.padding(vertical = 4.dp).weight(1f, fill = true),
+                )
                 Text(
                     days[index],
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
                     color = if (isToday) barColor else labelColor,
                 )
+            }
+        }
+    }
+}
+
+/** One day's bar in the picked bar design: rounded (the original), thin, a stack of dots, or LED blocks. */
+@Composable
+private fun DayBar(fraction: Float, hasDistance: Boolean, barColor: Color, trackColor: Color, design: BarDesign, modifier: Modifier) {
+    when (design) {
+        BarDesign.Rounded, BarDesign.Thin -> {
+            val thin = design == BarDesign.Thin
+            val shape = RoundedCornerShape(if (thin) 4.dp else 8.dp)
+            Box(
+                modifier.width(if (thin) 8.dp else 20.dp).background(trackColor, shape),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                if (hasDistance) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .fillMaxHeight(fraction.coerceIn(0.08f, 1f))
+                            .background(barColor, shape),
+                    )
+                }
+            }
+        }
+        BarDesign.Dots, BarDesign.Blocks -> {
+            val dots = design == BarDesign.Dots
+            val count = if (dots) 7 else 10
+            val lit = if (hasDistance) kotlin.math.ceil(fraction.coerceIn(0f, 1f) * count).toInt().coerceAtLeast(1) else 0
+            Canvas(modifier.width(if (dots) 12.dp else 20.dp)) {
+                val gap = if (dots) 0f else 2.dp.toPx()
+                val cell = (size.height - gap * (count - 1)) / count
+                for (i in 0 until count) {
+                    val on = i < lit
+                    val top = size.height - (i + 1) * cell - i * gap
+                    if (dots) {
+                        val r = minOf(size.width, cell) / 2 * 0.8f
+                        drawCircle(if (on) barColor else trackColor, r, Offset(size.width / 2, top + cell / 2))
+                    } else {
+                        drawRoundRect(
+                            if (on) barColor else trackColor,
+                            Offset(0f, top),
+                            Size(size.width, cell),
+                            androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()),
+                        )
+                    }
+                }
             }
         }
     }

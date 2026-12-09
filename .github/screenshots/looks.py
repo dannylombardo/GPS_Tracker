@@ -18,24 +18,38 @@ LAYOUTS = {
     "Compact": ("IconsOnly", "Tonal", "Rounded", "Compact", "Compact"),
     "Glance": ("Bar", "Elevated", "Rounded", "Spacious", "Large"),
 }
-# name, layout, colours, heading font, body font, dark, pure black
+# Design sets: week card, drive rows, fuel card, fill-up rows, figures, day bars.
+SETS = {
+    "Original": ("Classic", "Classic", "Classic", "Classic", "Boxed", "Rounded"),
+    "Dashboard": ("Odometer", "Classic", "Meter", "Classic", "Divided", "Blocks"),
+    "Clean": ("Minimal", "Compact", "BigNumber", "Compact", "Plain", "Thin"),
+    "Tiles": ("Bento", "BigMap", "BigNumber", "Classic", "Boxed", "Rounded"),
+    "Logbook": ("Line", "Timeline", "Meter", "Receipt", "Pills", "Dots"),
+    "Rings": ("Rings", "Classic", "Classic", "Compact", "Pills", "Dots"),
+}
+# name, layout, colours, heading font, body font, dark, pure black, design set
 LOOKS = [
-    ("floating-miami", "Floating", "MiamiBlue", "Poppins", "Poppins", False, False),
-    ("cockpit-racinggreen", "Cockpit", "RacingGreen", "Orbitron", "Rajdhani", True, False),
-    ("pitwall-blackgold", "PitWall", "BlackGold", "Oswald", "BarlowCondensed", True, True),
-    ("minimal-graphite", "Minimal", "Graphite", "Inter", "Inter", False, False),
-    ("bubbly-hotpink", "Bubbly", "HotPink", "Fredoka", "Fredoka", False, False),
-    ("compact-papaya", "Compact", "Papaya", "Titillium", "Titillium", True, False),
-    ("glance-petrol", "Glance", "PetrolOrange", "SairaCondensed", "DmSans", False, False),
-    ("classic-violet", "Classic", "Violet", "SpaceGrotesk", "SpaceGrotesk", True, False),
+    ("floating-miami", "Floating", "MiamiBlue", "Poppins", "Poppins", False, False, "Rings"),
+    ("cockpit-racinggreen", "Cockpit", "RacingGreen", "Orbitron", "Rajdhani", True, False, "Dashboard"),
+    ("pitwall-blackgold", "PitWall", "BlackGold", "Oswald", "BarlowCondensed", True, True, "Logbook"),
+    ("minimal-graphite", "Minimal", "Graphite", "Inter", "Inter", False, False, "Clean"),
+    ("bubbly-hotpink", "Bubbly", "HotPink", "Fredoka", "Fredoka", False, False, "Tiles"),
+    ("compact-papaya", "Compact", "Papaya", "Titillium", "Titillium", True, False, "Original"),
+    ("glance-petrol", "Glance", "PetrolOrange", "SairaCondensed", "DmSans", False, False, "Logbook"),
+    ("classic-violet", "Classic", "Violet", "SpaceGrotesk", "SpaceGrotesk", True, False, "Dashboard"),
+    ("original-red-tiles", "Classic", "Racing", "System", "System", False, False, "Tiles"),
+    ("original-red-rings", "Classic", "Racing", "System", "System", True, False, "Rings"),
 ]
 
 
-def write_prefs(layout, colors, heading, body, pure_black):
+def write_prefs(layout, colors, heading, body, pure_black, design_set="Original"):
     nav, cards, corners, spacing, header = LAYOUTS[layout]
+    week, drive_row, fuel_card, fuel_row, stats, bars = SETS[design_set]
     entries = {
         "colors": colors, "headingFont": heading, "bodyFont": body, "textSize": "Default",
         "nav": nav, "cards": cards, "corners": corners, "spacing": spacing, "header": header,
+        "weekDesign": week, "driveRowDesign": drive_row, "fuelCardDesign": fuel_card,
+        "fuelRowDesign": fuel_row, "statDesign": stats, "barDesign": bars,
     }
     xml = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n"
     xml += "".join(f'    <string name="{k}">{v}</string>\n' for k, v in entries.items())
@@ -48,18 +62,20 @@ def write_prefs(layout, colors, heading, body, pure_black):
     shoot.adb("shell", f"run-as {PKG} sh -c 'mkdir -p shared_prefs && cp /data/local/tmp/appearance.xml shared_prefs/appearance.xml'")
 
 
-for name, layout, colors, heading, body, dark, pure in LOOKS:
-    write_prefs(layout, colors, heading, body, pure)
+for name, layout, colors, heading, body, dark, pure, design_set in LOOKS:
+    write_prefs(layout, colors, heading, body, pure, design_set)
     shoot.adb("shell", "cmd", "uimode", "night", "yes" if dark else "no")
     shoot.launch()
     shoot.tap("Drives")
     shoot.shot(f"looks-{name}-1-drives")
+    shoot.swipe_up()
+    shoot.shot(f"looks-{name}-1b-drives-scrolled")
     shoot.tap("Fuel")
     shoot.shot(f"looks-{name}-2-fuel")
 
 # The Theme & layout page itself, in the first look.
-name, layout, colors, heading, body, dark, pure = LOOKS[0]
-write_prefs(layout, colors, heading, body, pure)
+name, layout, colors, heading, body, dark, pure, design_set = LOOKS[0]
+write_prefs(layout, colors, heading, body, pure, design_set)
 shoot.adb("shell", "cmd", "uimode", "night", "no")
 shoot.launch()
 if shoot.tap("Settings") and shoot.tap("Colours"):
@@ -70,6 +86,12 @@ if shoot.tap("Settings") and shoot.tap("Colours"):
     shoot.shot("looks-page-3-layout")
     shoot.swipe_up()
     shoot.shot("looks-page-4-layout-scrolled")
+    shoot.tap("Designs")
+    shoot.shot("looks-page-5-designs")
+    shoot.swipe_up()
+    shoot.shot("looks-page-6-designs-scrolled")
+    shoot.swipe_up()
+    shoot.shot("looks-page-7-designs-more")
 shoot.adb("shell", "am", "force-stop", PKG)
 # Back to the original look for anything that runs after.
 shoot.adb("shell", f"run-as {PKG} rm -f shared_prefs/appearance.xml")

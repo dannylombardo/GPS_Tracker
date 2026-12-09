@@ -3,6 +3,13 @@ package com.dannylombardo.gpstracker.ui
 import android.content.Context
 import androidx.core.content.edit
 import com.dannylombardo.gpstracker.ui.theme.AppFont
+import com.dannylombardo.gpstracker.ui.theme.BarDesign
+import com.dannylombardo.gpstracker.ui.theme.Designs
+import com.dannylombardo.gpstracker.ui.theme.DriveRowDesign
+import com.dannylombardo.gpstracker.ui.theme.FuelCardDesign
+import com.dannylombardo.gpstracker.ui.theme.FuelRowDesign
+import com.dannylombardo.gpstracker.ui.theme.StatDesign
+import com.dannylombardo.gpstracker.ui.theme.WeekDesign
 import com.dannylombardo.gpstracker.ui.theme.Appearance
 import com.dannylombardo.gpstracker.ui.theme.CardStyle
 import com.dannylombardo.gpstracker.ui.theme.ColorTheme
@@ -67,6 +74,14 @@ internal object AppearancePrefs {
                 spacing = read("spacing", Spacing.entries.toTypedArray(), d.layout.spacing),
                 header = read("header", HeaderStyle.entries.toTypedArray(), d.layout.header),
             ),
+            designs = Designs(
+                week = read("weekDesign", WeekDesign.entries.toTypedArray(), d.designs.week),
+                driveRow = read("driveRowDesign", DriveRowDesign.entries.toTypedArray(), d.designs.driveRow),
+                fuelCard = read("fuelCardDesign", FuelCardDesign.entries.toTypedArray(), d.designs.fuelCard),
+                fuelRow = read("fuelRowDesign", FuelRowDesign.entries.toTypedArray(), d.designs.fuelRow),
+                stats = read("statDesign", StatDesign.entries.toTypedArray(), d.designs.stats),
+                bars = read("barDesign", BarDesign.entries.toTypedArray(), d.designs.bars),
+            ),
         )
     }
 
@@ -82,6 +97,12 @@ internal object AppearancePrefs {
             putString("corners", a.layout.corners.name)
             putString("spacing", a.layout.spacing.name)
             putString("header", a.layout.header.name)
+            putString("weekDesign", a.designs.week.name)
+            putString("driveRowDesign", a.designs.driveRow.name)
+            putString("fuelCardDesign", a.designs.fuelCard.name)
+            putString("fuelRowDesign", a.designs.fuelRow.name)
+            putString("statDesign", a.designs.stats.name)
+            putString("barDesign", a.designs.bars.name)
         }
     }
 }
