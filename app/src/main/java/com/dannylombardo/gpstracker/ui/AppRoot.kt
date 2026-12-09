@@ -1,7 +1,6 @@
 package com.dannylombardo.gpstracker.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.runtime.State
@@ -362,25 +361,16 @@ private fun TabsPage(
             if (fab != null) {
                 // Tucks away while you scroll down so it never sits on top of what you're reading,
                 // and comes back as soon as you scroll up or reach the top.
-                val fabShown by list.showWhileScrollingUp()
-                AnimatedVisibility(
-                    visible = fabShown,
-                    enter = scaleIn() + fadeIn(),
-                    exit = scaleOut() + fadeOut(),
+                HidingFab(
+                    label = fab.first,
+                    onClick = fab.second,
+                    shown = list.showWhileScrollingUp().value,
+                    expanded = !scrolled,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .navigationBarsPadding()
                         .padding(end = 16.dp, bottom = barSpace + 16.dp),
-                ) {
-                    ExtendedFloatingActionButton(
-                        text = { Text(fab.first) },
-                        icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                        onClick = fab.second,
-                        expanded = !scrolled,
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                }
+                )
             }
             if (nav != NavStyle.Rail && nav != NavStyle.Top) {
                 AppNavigationBar(
@@ -419,4 +409,24 @@ private fun LazyListState.showWhileScrollingUp(): State<Boolean> {
         }
     }
     return shown
+}
+
+/** The tab's floating add button, which scales away while hidden. Kept outside any Row so the plain AnimatedVisibility is used. */
+@Composable
+private fun HidingFab(label: String, onClick: () -> Unit, shown: Boolean, expanded: Boolean, modifier: Modifier) {
+    androidx.compose.animation.AnimatedVisibility(
+        visible = shown,
+        enter = scaleIn() + fadeIn(),
+        exit = scaleOut() + fadeOut(),
+        modifier = modifier,
+    ) {
+        ExtendedFloatingActionButton(
+            text = { Text(label) },
+            icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+            onClick = onClick,
+            expanded = expanded,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+    }
 }
