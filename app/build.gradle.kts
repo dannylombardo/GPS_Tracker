@@ -16,6 +16,8 @@ android {
         targetSdk = 35
         versionCode = 8
         versionName = "0.8.0"
+        // The map library ships native code; phones are ARM, x86_64 is for the emulator.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
     signingConfigs {
@@ -71,7 +73,7 @@ dependencies {
 
     implementation(libs.play.services.location)
     implementation(libs.kotlinx.coroutines.play.services)
-    implementation(libs.osmdroid)
+    implementation(libs.maplibre)
 
     testImplementation(libs.junit)
     // The real org.json, since Android's copy is only stubs in plain unit tests.

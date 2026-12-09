@@ -91,15 +91,28 @@ def tour(suffix):
     shot(f"01-drives-{suffix}")
     swipe_up()
     shot(f"02-drives-scrolled-{suffix}")
-    # Open one of today's drives: its row shows a time like "7:48 AM".
-    pos = find_regex(r"^\d{1,2}:\d{2}", min_y=400)
+    # Open one of today's drives: its row shows a time like "7:48 AM". Today's drives sit
+    # below the week card, so scroll until one shows above the navigation bar.
+    pos = None
+    for _ in range(4):
+        pos = find_regex(r"^\d{1,2}:\d{2}", min_y=400)
+        if pos and pos[1] < 2000:
+            break
+        pos = None
+        swipe_up()
     if pos:
         adb("shell", "input", "tap", str(pos[0]), str(pos[1]))
-        time.sleep(7)  # map tiles
+        time.sleep(8)  # map tiles
         shot(f"03-drive-{suffix}")
+        if tap("Full screen map"):
+            time.sleep(6)
+            shot(f"03a-drive-map-{suffix}")
+            back()
         swipe_up()
         shot(f"03b-drive-scrolled-{suffix}")
         back()
+    else:
+        print("no drive row found")
     launch()
     if tap("See all"):
         shot(f"03c-all-drives-{suffix}")

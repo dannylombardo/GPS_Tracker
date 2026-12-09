@@ -333,6 +333,7 @@ private fun FullScreenMap(route: RouteData, selectedTime: Long?, onSelect: (Long
             modifier = Modifier.fillMaxSize(),
             stretches = route.stretches,
             marker = route.markerAt(selectedTime),
+            fullScreen = true,
         )
         if (route.fixes.isNotEmpty()) SpeedLegend(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp))
         GlassIconButton(
@@ -448,12 +449,15 @@ private fun SpeedLegend(modifier: Modifier = Modifier) {
 @Composable
 private fun MapAttribution(modifier: Modifier = Modifier) {
     Text(
-        "© OpenStreetMap contributors",
+        MAP_ATTRIBUTION,
         style = MaterialTheme.typography.labelSmall,
-        color = Color(0xFF333333),
+        color = if (LocalDarkTheme.current) Color(0xFFBDC1C6) else Color(0xFF3C4043),
         modifier = modifier
             .padding(8.dp)
-            .background(Color.White.copy(alpha = 0.8f), CircleShape)
+            .background(
+                if (LocalDarkTheme.current) Color(0xFF1D2025).copy(alpha = 0.8f) else Color.White.copy(alpha = 0.8f),
+                CircleShape,
+            )
             .padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }
