@@ -89,4 +89,12 @@ class IdleTailTest {
         val kept = route.take(first.keepCount)
         assertFalse(IdleTail.find(kept).trims(kept.size))
     }
+
+    @Test
+    fun aSingleSpeedSpikeWhileWalkingDoesNotCount() {
+        val drive = driving(0.0, 0, 10)
+        val walk = (1..10).map { at(900.0 + it * 15.0, 45L + it * 11L, speed = if (it == 6) 6f else 1.4f) }
+        val end = IdleTail.find(drive + walk)
+        assertEquals(drive.size, end.keepCount)
+    }
 }

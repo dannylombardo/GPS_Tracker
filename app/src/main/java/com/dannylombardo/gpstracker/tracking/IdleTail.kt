@@ -17,8 +17,9 @@ data class DriveEnd(val keepCount: Int, val endTimeMillis: Long, val tailMeters:
  * recording can carry on through parking, sitting still, and walking away from the
  * car. None of that is driving, so the drive should end where the car last moved.
  *
- * The car "last moved" at the last point going at car speed ([drivingSpeed], faster
- * than anyone walks or jogs), plus any points straight after it that are still faster
+ * It works on the finished drive, looking back from the end. The car "last moved" at
+ * the last point going at car speed ([drivingSpeed], faster than anyone walks or
+ * jogs) held over two points in a row, plus any points straight after it that are still faster
  * than walking ([rollingSpeed]), so slowing down into the parking spot is kept.
  * A point's speed is the speed GPS reported, or if there was none, the distance from
  * the previous point minus both points' accuracy, over the time between them, so GPS
@@ -38,7 +39,10 @@ object IdleTail {
         if (route.size < 2) return whole
 
         val speeds = route.indices.map { speedAt(route, it) }
-        val lastDriving = speeds.indexOfLast { it != null && it >= drivingSpeed }
+        fun fast(i: Int) = i in speeds.indices && (speeds[i] ?: 0.0) >= drivingSpeed
+        // Car speed held over two points in a row: a single fast reading while walking
+        // is a GPS spike, not driving.
+        val lastDriving = route.indices.indexOfLast { fast(it) && (fast(it - 1) || fast(it + 1)) }
         // Never saw car speed at all: leave it alone rather than guess.
         if (lastDriving < 0) return whole
 
