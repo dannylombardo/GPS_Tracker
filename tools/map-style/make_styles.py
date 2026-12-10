@@ -49,6 +49,7 @@ LIGHT = {
     "place": "#3C4043",
     "water_label": "#4A7CBA",
     "road_label": "#5F6368",
+    "shield_text": "#3C4043",
     "halo": "#FFFFFF",
 }
 
@@ -82,7 +83,8 @@ DARK = {
     "label": "#9AA0A6",
     "place": "#C8CBD0",
     "water_label": "#5F8FC4",
-    "road_label": "#9AA0A6",
+    "road_label": "#C4C7CC",
+    "shield_text": "#E8EAED",
     "halo": "#1D2025",
 }
 
@@ -173,15 +175,33 @@ def recolor(layer, c):
         elif sl == "place":
             paint["text-color"] = c["place"] if lid.startswith(("label_city", "label_town", "label_country")) else c["label"]
             layer.get("layout", {}).pop("icon-image", None)
+        elif sl == "transportation_name" and "shield" in lid:
+            shield(layer, c)
+            return
         elif sl == "transportation_name":
-            if "text-color" in paint or "shield" not in lid:
-                paint["text-color"] = c["road_label"]
+            paint["text-color"] = c["road_label"]
         else:
             paint["text-color"] = c["label"]
         if "text-field" in layer.get("layout", {}):
             paint["text-halo-color"] = c["halo"]
-            paint["text-halo-width"] = 1.4
-            paint["text-halo-blur"] = 0.3
+            paint["text-halo-width"] = 1.2
+            paint["text-halo-blur"] = 0
+
+
+def shield(layer, c):
+    """Highway numbers in a small rounded pill, like Google Maps: plain text, no halo.
+
+    The pill image ("road-shield", light or dark) is drawn by the app at the screen's
+    density and stretches to fit the number (see RouteMap.kt)."""
+    layout = layer["layout"]
+    layout["icon-image"] = "road-shield"
+    layout["icon-text-fit"] = "both"
+    layout["icon-text-fit-padding"] = [1, 4, 1, 4]
+    layout["icon-rotation-alignment"] = "viewport"
+    layout["text-font"] = ["Noto Sans Regular"]
+    layout["text-size"] = 11
+    layout["text-letter-spacing"] = 0.02
+    layer["paint"] = {"text-color": c["shield_text"]}
 
 
 def build(base, c, name):

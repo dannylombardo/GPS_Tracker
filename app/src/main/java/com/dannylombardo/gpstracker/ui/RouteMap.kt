@@ -29,6 +29,8 @@ import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.ImageContent
+import org.maplibre.android.maps.ImageStretches
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
@@ -202,7 +204,11 @@ private class RouteMapHolder(context: Context, startDark: Boolean) {
             drawnRoute = null
             drawnMarker = null
             val file = if (next.dark) "dark" else "light"
-            map.setStyle(Style.Builder().fromUri("asset://map/$file.json")) { loaded ->
+            val (shield, stretchX, stretchY, content) = shieldImage(next.dark)
+            val builder = Style.Builder()
+                .fromUri("asset://map/$file.json")
+                .withImage(IMG_SHIELD, shield, stretchX, stretchY, content)
+            map.setStyle(builder) { loaded ->
                 if (styleDark != next.dark) return@setStyle
                 addRouteLayers(loaded, next.dark)
                 style = loaded
@@ -364,6 +370,37 @@ private class RouteMapHolder(context: Context, startDark: Boolean) {
         return anchored
     }
 
+    /**
+     * The pill behind highway numbers: a rounded rectangle with a thin edge, white on the
+     * light map and grey on the dark one. Its middle stretches to fit the number.
+     */
+    private fun shieldImage(dark: Boolean): ShieldImage {
+        val d = density
+        val radius = 4f * d
+        val size = (radius * 2 + 4 * d).toInt()
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val edge = d
+        val rect = RectF(edge / 2, edge / 2, size - edge / 2, size - edge / 2)
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (dark) 0xFF3C4043.toInt() else android.graphics.Color.WHITE }
+        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = edge
+            color = if (dark) 0xFF5F6368.toInt() else 0xFFBDC1C6.toInt()
+        }
+        canvas.drawRoundRect(rect, radius, radius, fill)
+        canvas.drawRoundRect(rect, radius, radius, stroke)
+        val middle = listOf(ImageStretches(radius + 1, size - radius - 1))
+        return ShieldImage(bitmap, middle, middle, ImageContent(radius, radius / 2, size - radius, size - radius / 2))
+    }
+
+    private data class ShieldImage(
+        val bitmap: Bitmap,
+        val stretchX: List<ImageStretches>,
+        val stretchY: List<ImageStretches>,
+        val content: ImageContent,
+    )
+
     private fun frame(map: MapLibreMap, points: List<LatLon>, topInset: Int, bottomInset: Int) {
         if (points.isEmpty()) return
         if (view.width == 0 || view.height == 0) {
@@ -414,6 +451,8 @@ private class RouteMapHolder(context: Context, startDark: Boolean) {
         const val LYR_ENDS_SHADOW = "drive-ends-shadow"
         const val LYR_MARKER = "drive-marker"
         const val IMG_MARKER = "drive-marker-pin"
+        /** Named in the map styles' highway number layers (tools/map-style/make_styles.py). */
+        const val IMG_SHIELD = "road-shield"
     }
 }
 
