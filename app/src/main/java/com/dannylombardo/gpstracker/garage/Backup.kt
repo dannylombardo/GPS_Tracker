@@ -113,7 +113,7 @@ object Backup {
             JsonReader(InputStreamReader(input.buffered(), Charsets.UTF_8)).use { json ->
                 json.beginObject()
                 require(json.hasNext() && json.nextName() == "format" && json.nextString() == FORMAT) {
-                    "That file isn't a GPS Tracker backup"
+                    "That file isn't a Driven backup"
                 }
                 while (json.hasNext()) {
                     when (json.nextName()) {

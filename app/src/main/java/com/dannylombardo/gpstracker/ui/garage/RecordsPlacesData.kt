@@ -384,7 +384,7 @@ internal fun DataScreen(vm: GarageViewModel, onBack: () -> Unit) {
                 footer = "One file with every drive and route, fill-up, car, spec sheet and maintenance job. Save it to Google Drive or your computer, " +
                     "then restore it on a new phone. Restoring replaces what's on this phone.",
             ) {
-                GroupedRow("Back up now", icon = Icons.Rounded.Backup, iconColor = MaterialTheme.apple.indigo, showChevron = true, onClick = { backup.launch("gps-tracker-backup-$stamp.json") })
+                GroupedRow("Back up now", icon = Icons.Rounded.Backup, iconColor = MaterialTheme.apple.indigo, showChevron = true, onClick = { backup.launch("driven-backup-$stamp.json") })
                 RowDivider()
                 GroupedRow("Restore from a backup", icon = Icons.Rounded.Restore, iconColor = MaterialTheme.apple.red, showChevron = true, onClick = { restore.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) })
             }

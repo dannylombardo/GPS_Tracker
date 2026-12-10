@@ -47,7 +47,7 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk gps-tracker.apk
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest gps-tracker.apk \
-            --title "GPS Tracker (latest build)" \
+            --title "Driven (latest build)" \
             --notes "Built from ${GITHUB_SHA::7}. On an Android phone, tap gps-tracker.apk below to download it, then open it to install." \
             --target "$GITHUB_SHA" \
             --latest

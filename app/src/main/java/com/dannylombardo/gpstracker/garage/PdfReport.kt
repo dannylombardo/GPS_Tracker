@@ -66,7 +66,7 @@ object PdfReport {
             pageNo++
             page = doc.startPage(PdfDocument.PageInfo.Builder(W, H, pageNo).create())
             y = M
-            page!!.canvas.drawText("GPS Tracker · ${range.title} · page $pageNo", M, H - 20f, muted)
+            page!!.canvas.drawText("Driven · ${range.title} · page $pageNo", M, H - 20f, muted)
         }
         fun ensure(space: Float) {
             if (page == null || y + space > H - 50f) newPage()
