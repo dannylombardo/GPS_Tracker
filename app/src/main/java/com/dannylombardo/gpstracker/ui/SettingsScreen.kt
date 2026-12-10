@@ -32,6 +32,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -115,6 +117,21 @@ internal fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                     subtitle = if (countUp) "Counts up once when you open the app" else "Totals show straight away",
                     onClick = { viewModel.setCountUp(!countUp) },
                     trailing = { AppSwitch(checked = countUp, onCheckedChange = viewModel::setCountUp) },
+                )
+            }
+
+            var appIcon by remember(context) { mutableStateOf(AppIcon.current(context)) }
+            GroupedSection(
+                header = "App icon",
+                footer = "Your home screen can take a few seconds to show the new icon. " +
+                    "Some launchers take the app off the home screen when it changes; add it back from the app drawer.",
+            ) {
+                AppIconPicker(
+                    selected = appIcon,
+                    onSelect = {
+                        AppIcon.apply(context, it)
+                        appIcon = it
+                    },
                 )
             }
 

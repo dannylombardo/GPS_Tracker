@@ -20,7 +20,7 @@
         </aapt:attr>
     </path>
     <path
-        android:pathData="M54,14a22,22 0 1,0 0.01,0z">
+        android:pathData="M32,36a22,22 0 1,0 44,0a22,22 0 1,0 -44,0z">
         <aapt:attr name="android:fillColor">
             <gradient
                 android:type="radial"
