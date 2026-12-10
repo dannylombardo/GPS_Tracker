@@ -1,4 +1,4 @@
-# GPS_Tracker
+# Driven
 
 A personal Android app that logs every drive automatically, with no account or server.
 All data stays in an on-device database.
