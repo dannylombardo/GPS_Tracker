@@ -102,7 +102,6 @@ internal fun DrivesScreen(viewModel: MainViewModel, listState: LazyListState, pa
     val week by viewModel.week.collectAsStateWithLifecycle()
     val activeTrip by viewModel.activeTrip.collectAsStateWithLifecycle()
     val permissions by viewModel.permissions.collectAsStateWithLifecycle()
-    val autoTrack by viewModel.autoTrack.collectAsStateWithLifecycle()
     val cars by viewModel.cars.collectAsStateWithLifecycle()
     val viewedCarId by viewModel.viewedCarId.collectAsStateWithLifecycle()
     val activeCar by viewModel.activeCar.collectAsStateWithLifecycle()
@@ -142,12 +141,10 @@ internal fun DrivesScreen(viewModel: MainViewModel, listState: LazyListState, pa
                 )
             } else {
                 TrackingCard(
-                    autoTrack = autoTrack,
                     canAutoTrack = permissions.canAutoTrack,
                     cars = cars,
                     activeCar = activeCar,
                     onPickCar = viewModel::setActiveCar,
-                    onAutoTrackChange = viewModel::setAutoTrack,
                     onStartDrive = viewModel::startDrive,
                 )
             }
@@ -242,7 +239,7 @@ internal fun WeekCard(
         return
     }
     val onHero = HeroColors.content
-    HeroCard(HeroColors.drive, watermark = Icons.Rounded.DirectionsCar) {
+    HeroCard(HeroColors.drive) {
         run {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -600,40 +597,17 @@ private fun LiveDriveCard(trip: Trip, cars: List<Car>, car: Car?, onPickCar: (Lo
     }
 }
 
+/** Starting a drive by hand (and which car it goes to). The auto-detect switch lives in Settings. */
 @Composable
 private fun TrackingCard(
-    autoTrack: Boolean,
     canAutoTrack: Boolean,
     cars: List<Car>,
     activeCar: Car?,
     onPickCar: (Long) -> Unit,
-    onAutoTrackChange: (Boolean) -> Unit,
     onStartDrive: () -> Unit,
 ) {
-    val on = autoTrack && canAutoTrack
     GlassCard(Modifier.animateContentSize()) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(
-                    Icons.Rounded.DirectionsCar,
-                    container = if (on) MaterialTheme.apple.green else MaterialTheme.apple.fill,
-                    content = if (on) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(if (on) "Auto-tracking on" else "Auto-tracking off", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        when {
-                            !canAutoTrack -> "Finish setup above first"
-                            on -> "Waiting for your next drive"
-                            else -> "Turn on to record drives by themselves"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                AppSwitch(checked = on, enabled = canAutoTrack, onCheckedChange = onAutoTrackChange)
-            }
             if (cars.size > 1) {
                 ActiveCarPicker("Drives go to", cars, activeCar, onPick = onPickCar, modifier = Modifier.offset(x = (-8).dp))
             }
