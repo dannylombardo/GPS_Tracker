@@ -217,19 +217,29 @@ internal fun CountingKm(
 /** A round frosted arrow button for the coloured headline cards. */
 @Composable
 internal fun HeroArrow(icon: ImageVector, contentDescription: String, enabled: Boolean, onClick: () -> Unit) {
+    // A 48dp touch area (Android's minimum) around the 36dp circle you see.
     Box(
         Modifier
-            .size(36.dp)
+            .size(48.dp)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = if (enabled) 0.2f else 0.08f))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            icon,
-            contentDescription = contentDescription,
-            tint = Color.White.copy(alpha = if (enabled) 1f else 0.35f),
-            modifier = Modifier.size(22.dp),
-        )
+        Box(
+            Modifier
+                .size(36.dp)
+                .background(Color.White.copy(alpha = if (enabled) 0.2f else 0.08f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                icon,
+                contentDescription = contentDescription,
+                tint = Color.White.copy(alpha = if (enabled) 1f else 0.35f),
+                modifier = Modifier.size(22.dp),
+            )
+        }
     }
 }
+
+/** "Home → Work" names for drives by trip id, from the places the app has learned. Empty until it knows any. */
+internal val LocalDriveLabels = androidx.compose.runtime.staticCompositionLocalOf<Map<Long, String>> { emptyMap() }

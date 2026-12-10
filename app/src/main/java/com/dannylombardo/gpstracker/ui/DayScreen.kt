@@ -70,6 +70,7 @@ internal fun DayScreen(viewModel: MainViewModel, onBack: () -> Unit) {
         title = day?.let { formatDayHeading(it.date) } ?: "",
         scrolled = scrolled,
         onBack = onBack,
+        actions = { if (cars.size > 1) CarMenuButton(viewModel) },
     ) { padding ->
         val summary = day ?: return@PageScaffold
         LazyColumn(
@@ -83,7 +84,6 @@ internal fun DayScreen(viewModel: MainViewModel, onBack: () -> Unit) {
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "cars") { CarFilterRow(cars, viewedCarId, onSelect = viewModel::viewCar, onManage = viewModel::openCars) }
             item(key = "hero") {
                 DayCard(
                     summary,

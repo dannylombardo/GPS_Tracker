@@ -25,11 +25,8 @@ import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.FontDownload
-import androidx.compose.material.icons.rounded.DashboardCustomize
 import com.dannylombardo.gpstracker.ui.theme.LayoutPreset
 import com.dannylombardo.gpstracker.ui.theme.DesignSet
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -99,55 +96,23 @@ internal fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                 }
                 RowDivider(inset = 16.dp)
                 GroupedRow(
-                    "Colours",
+                    "Look & feel",
                     icon = Icons.Rounded.Palette,
                     iconColor = MaterialTheme.colorScheme.primary,
-                    value = if (wallpaperColors && dynamicColorSupported) "Wallpaper" else appearance.colors.label,
+                    subtitle = listOf(
+                        if (wallpaperColors && dynamicColorSupported) "Wallpaper colours" else appearance.colors.label,
+                        LayoutPreset.matching(appearance.layout)?.label ?: "Custom layout",
+                        DesignSet.matching(appearance.designs)?.label?.let { "$it designs" } ?: "Mixed designs",
+                    ).joinToString(" · "),
                     showChevron = true,
                     onClick = { viewModel.openAppearance(0) },
-                )
-                RowDivider()
-                GroupedRow(
-                    "Fonts",
-                    icon = Icons.Rounded.FontDownload,
-                    iconColor = MaterialTheme.apple.indigo,
-                    value = if (appearance.headingFont == appearance.bodyFont) {
-                        appearance.headingFont.label
-                    } else {
-                        "${appearance.headingFont.label} + ${appearance.bodyFont.label}"
-                    },
-                    showChevron = true,
-                    onClick = { viewModel.openAppearance(1) },
-                )
-                RowDivider()
-                GroupedRow(
-                    "Layout",
-                    icon = Icons.Rounded.DashboardCustomize,
-                    iconColor = MaterialTheme.apple.teal,
-                    value = LayoutPreset.matching(appearance.layout)?.label ?: "Custom",
-                    showChevron = true,
-                    onClick = { viewModel.openAppearance(2) },
-                )
-                RowDivider()
-                GroupedRow(
-                    "Designs",
-                    icon = Icons.Rounded.AutoAwesome,
-                    iconColor = MaterialTheme.apple.racing,
-                    subtitle = "Different looks for the week card, drives and fuel",
-                    value = DesignSet.matching(appearance.designs)?.label ?: "Mixed",
-                    showChevron = true,
-                    onClick = { viewModel.openAppearance(3) },
                 )
                 RowDivider(inset = 16.dp)
                 GroupedRow(
                     "Count up kilometres",
                     icon = Icons.Rounded.Speed,
                     iconColor = MaterialTheme.apple.orange,
-                    subtitle = if (countUp) {
-                        "The main page counts up once when you open the app"
-                    } else {
-                        "Totals show straight away"
-                    },
+                    subtitle = if (countUp) "Counts up once when you open the app" else "Totals show straight away",
                     onClick = { viewModel.setCountUp(!countUp) },
                     trailing = { AppSwitch(checked = countUp, onCheckedChange = viewModel::setCountUp) },
                 )
@@ -156,24 +121,19 @@ internal fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
             GroupedSection(
                 header = "Tracking",
                 footer = when {
-                    !carBluetooth -> "Off: drives start once the phone notices you're driving, and your car's " +
-                        "Bluetooth is ignored."
-                    !permissions.bluetooth -> "With Nearby devices allowed, a drive starts being checked the moment " +
-                        "your phone connects to your car's Bluetooth. Without it, drives still start on their own " +
-                        "once the phone notices you're driving."
-                    else -> "Connecting to your car starts a GPS check for a drive, and the drive goes to that " +
-                        "car if you linked one below. Bluetooth disconnecting " +
-                        "(like when a passenger's phone takes over) only ends a drive once GPS shows the car " +
-                        "has stopped."
+                    !carBluetooth -> "Drives start when the phone notices you're driving."
+                    !permissions.bluetooth -> "Allow Nearby devices so drives start the moment your car connects."
+                    else -> "Drives start when your car connects. A drive only ends once GPS shows the car stopped."
                 },
             ) {
                 val autoOn = autoTrack && permissions.canAutoTrack
                 GroupedRow(
                     "Auto-detect drives",
+                    onClick = if (!permissions.canAutoTrack) viewModel::openOnboarding else null,
                     icon = Icons.Rounded.DirectionsCar,
                     iconColor = MaterialTheme.apple.green,
                     subtitle = when {
-                        !permissions.canAutoTrack -> "Finish setup on the Drives tab first"
+                        !permissions.canAutoTrack -> "Tap to finish setup"
                         autoOn -> "Drives record by themselves"
                         else -> "Off: start drives yourself"
                     },
@@ -185,6 +145,7 @@ internal fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                         )
                     },
                 )
+                RowDivider()
                 GroupedRow(
                     "Car Bluetooth",
                     icon = Icons.Rounded.Bluetooth,
@@ -222,8 +183,7 @@ internal fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
 
             GroupedSection(
                 header = "Fuel",
-                footer = "After a drive, checks OpenStreetMap for a gas station where you stopped and offers " +
-                    "to log the fill-up. Only the stop locations are sent.",
+                footer = "Offers to log a fill-up when you stop at a gas station. Uses OpenStreetMap; only stop locations are sent.",
             ) {
                 GroupedRow(
                     "Spot gas station stops",

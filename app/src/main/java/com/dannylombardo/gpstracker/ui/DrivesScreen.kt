@@ -1,5 +1,7 @@
 package com.dannylombardo.gpstracker.ui
 
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -125,7 +127,6 @@ internal fun DrivesScreen(viewModel: MainViewModel, listState: LazyListState, pa
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { ScreenHeader("Drives", formatDayAndDate(System.currentTimeMillis())) }
-        item { CarFilterRow(cars, viewedCarId, onSelect = viewModel::viewCar, onManage = viewModel::openCars) }
         if (!permissions.canAutoTrack) {
             item { SetupCard(permissions, onChanged = viewModel::refresh) }
         }
@@ -164,10 +165,20 @@ internal fun DrivesScreen(viewModel: MainViewModel, listState: LazyListState, pa
         }
         val unanswered = week.trips.filter { it.isMine == null }
         if (unanswered.isNotEmpty()) {
-            item { AnswerBanner(unanswered.size, onClick = { viewModel.openTrip(unanswered.first().id) }) }
+            // Answer right here, one drive at a time, without opening each drive's page.
+            item(key = "who-drove") {
+                WhoDroveCard(
+                    trip = unanswered.first(),
+                    remaining = unanswered.size,
+                    onAnswer = { driver -> viewModel.setDriver(unanswered.first().id, driver) },
+                    onOpen = { viewModel.openTrip(unanswered.first().id) },
+                    modifier = Modifier.animateItem(),
+                )
+            }
         }
 
-        everyone?.let { all ->
+        // Only worth a card when someone else actually drove; otherwise it repeats the week card.
+        everyone?.takeIf { it.othersCount > 0 }?.let { all ->
             item(key = "everyone-title") {
                 SectionTitle(
                     "Everyone's driving",
@@ -259,7 +270,6 @@ internal fun WeekCard(
                     disabledContentColor = onHero.copy(alpha = 0.3f),
                 )
                 HeroArrow(Icons.Rounded.ChevronLeft, "Previous week", enabled = true, onClick = onPrevious)
-                Spacer(Modifier.width(8.dp))
                 HeroArrow(Icons.Rounded.ChevronRight, "Next week", enabled = !isCurrentWeek, onClick = onNext)
             }
 
@@ -341,10 +351,24 @@ internal fun CarSplit(split: List<Pair<Car, Double>>, onHero: Color) {
 /** Successive cars get lighter shades of the card's text colour. */
 private fun carShadeAlpha(index: Int): Float = (0.95f - index * 0.25f).coerceAtLeast(0.3f)
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * "Were you driving?" for the oldest unanswered drive, with the three answers as buttons, so
+ * a few taps clear the lot. The next unanswered drive slides in after each answer.
+ */
 @Composable
-private fun AnswerBanner(count: Int, onClick: () -> Unit) {
-    GlassCard(onClick = onClick) {
+private fun WhoDroveCard(
+    trip: Trip,
+    remaining: Int,
+    onAnswer: (Driver) -> Unit,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = LocalHapticFeedback.current
+    val answer: (Driver) -> Unit = {
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        onAnswer(it)
+    }
+    GlassCard(modifier = modifier, onClick = onOpen) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBadge(
                 Icons.AutoMirrored.Rounded.HelpOutline,
@@ -354,21 +378,29 @@ private fun AnswerBanner(count: Int, onClick: () -> Unit) {
             )
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
+                Text("Were you driving?", style = MaterialTheme.typography.titleMedium)
+                val end = trip.endTime ?: trip.startTime
                 Text(
-                    if (count == 1) "1 drive needs an answer" else "$count drives need an answer",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    "Were you driving? Until you say, they count as yours.",
+                    "${formatDayHeading(localDateOf(trip.startTime))} · ${formatTime(trip.startTime)} – ${formatTime(end)} · ${formatKm(trip.distanceMeters)}",
                     style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (remaining > 1) {
+                Text(
+                    "1 of $remaining",
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.apple.tertiaryLabel,
-            )
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PrimaryButton("Me", onClick = { answer(Driver.ME) }, modifier = Modifier.weight(1f))
+            TintedButton("Someone else", onClick = { answer(Driver.SOMEONE_ELSE) }, modifier = Modifier.weight(1.4f))
+            TintedButton("Not my car", onClick = { answer(Driver.NOT_MY_CAR) }, modifier = Modifier.weight(1.3f))
         }
     }
 }
@@ -414,12 +446,17 @@ private fun ClassicDriveRow(trip: Trip, carName: String?, viewModel: MainViewMod
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                // Where it went, when the app knows the places ("Home → Work"); otherwise the times.
+                val place = LocalDriveLabels.current[trip.id].takeIf { !trip.isManual }
                 Text(
-                    "${formatTime(trip.startTime)} – ${formatTime(end)}",
+                    place ?: "${formatTime(trip.startTime)} – ${formatTime(end)}",
                     style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     (if (trip.isManual) manualRouteLabel(trip) ?: "Added by hand" else
+                        (if (place != null) "${formatTime(trip.startTime)} · " else "") +
                         "${formatDuration(end - trip.startTime)} · avg ${formatSpeed(trip.averageSpeedMetersPerSecond)}") +
                         (carName?.let { " · $it" } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
@@ -508,6 +545,10 @@ internal fun SwipeToBin(onBin: () -> Unit, modifier: Modifier = Modifier, conten
     }
     val binned = state.currentValue != SwipeToDismissBoxValue.Settled
     LaunchedEffect(binned) { if (binned) onBin() }
+    // A tick under your thumb the moment letting go would delete.
+    val haptics = LocalHapticFeedback.current
+    val armed = state.targetValue != SwipeToDismissBoxValue.Settled
+    LaunchedEffect(armed) { if (armed) haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
     SwipeToDismissBox(
         state = state,
         modifier = modifier,

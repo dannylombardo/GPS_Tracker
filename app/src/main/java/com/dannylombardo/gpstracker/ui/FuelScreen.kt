@@ -86,8 +86,7 @@ internal fun FuelScreen(viewModel: MainViewModel, listState: LazyListState, padd
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { ScreenHeader("Fuel", "Full tank to full tank") }
-        item { CarFilterRow(cars, viewedCarId, onSelect = viewModel::viewCar, onManage = viewModel::openCars) }
+        item { ScreenHeader("Fuel", "Your real L/100km, from full tanks") }
         item {
             if (shownCarId != null) {
                 EconomyCard(
@@ -177,11 +176,14 @@ private fun EconomyCard(economy: FuelEconomy.Summary, latest: FuelUp?, title: St
                 }
             } else {
                 Text(
-                    "Fill the tank right up twice and your real L/100km shows here.",
+                    if (latest == null) "Log your first fill-up with the + at the top. Fill right up twice and your real L/100km shows here."
+                    else "Fill the tank right up once more and your real L/100km shows here.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = onHero,
                 )
             }
+            // Nothing to show yet: skip the rows of dashes.
+            if (latest == null && economy.fuelUps.isEmpty()) return@run
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HeroStat(
                     "Since full tank",

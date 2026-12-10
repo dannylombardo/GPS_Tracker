@@ -214,6 +214,11 @@ class GarageViewModel(application: Application) : AndroidViewModel(application) 
         Places.summarise(trips.filter { it.countsAsMine }, insights, saved, zone)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /** "Home → Work" names for drives that start or end at a named place, by trip id. */
+    val driveLabels: StateFlow<Map<Long, String>> = combine(allTrips, insightMap, places) { trips, insights, summary ->
+        if (summary == null) emptyMap() else Places.driveLabels(trips, insights, summary.places)
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
     /** Months and years with drives, newest first, for the recap picker. */
     val recapPeriods: StateFlow<Pair<List<YearMonth>, List<Int>>> = allTrips.map { Recap.periodsWithDrives(it, zone) }
         .flowOn(Dispatchers.Default)

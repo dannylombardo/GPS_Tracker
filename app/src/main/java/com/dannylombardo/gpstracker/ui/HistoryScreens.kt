@@ -91,7 +91,10 @@ internal fun AllDrivesScreen(
         title = "All drives",
         scrolled = scrolled,
         onBack = onBack,
-        actions = { BinButton(binnedCount, onClick = viewModel::openBin) },
+        actions = {
+            CarMenuButton(viewModel)
+            BinButton(binnedCount, onClick = viewModel::openBin)
+        },
     ) { padding ->
         LazyColumn(
             state = listState,
@@ -104,7 +107,6 @@ internal fun AllDrivesScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "cars") { CarFilterRow(cars, viewedCarId, onSelect = viewModel::viewCar, onManage = viewModel::openCars) }
             if (history.isEmpty()) {
                 item(key = "empty") {
                     EmptyState(
@@ -284,7 +286,10 @@ internal fun AllFillUpsScreen(
         title = "All fill-ups",
         scrolled = scrolled,
         onBack = onBack,
-        actions = { BinButton(binnedCount, onClick = viewModel::openBin) },
+        actions = {
+            CarMenuButton(viewModel)
+            BinButton(binnedCount, onClick = viewModel::openBin)
+        },
     ) { padding ->
         LazyColumn(
             state = listState,
@@ -297,7 +302,6 @@ internal fun AllFillUpsScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "cars") { CarFilterRow(cars, viewedCarId, onSelect = viewModel::viewCar, onManage = viewModel::openCars) }
             if (months.isEmpty()) {
                 item(key = "empty") {
                     EmptyState(

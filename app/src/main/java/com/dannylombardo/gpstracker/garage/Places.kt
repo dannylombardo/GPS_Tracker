@@ -172,4 +172,35 @@ object Places {
             bestDepartureMillis = best?.value?.toLong(),
         )
     }
+
+    /**
+     * "Home → Work" style names for drives whose ends are at a named place (Home, Work, or a
+     * place you saved). Unnamed spots are left out, so a drive gets "From Home", "To Work", or nothing.
+     */
+    fun driveLabels(trips: List<Trip>, insights: Map<Long, DriveInsight>, places: List<Place>): Map<Long, String> {
+        val named = places.filter { it.kind != PlaceKind.OTHER || it.savedId != null }
+        if (named.isEmpty()) return emptyMap()
+        fun nameAt(lat: Double?, lon: Double?): String? {
+            if (lat == null || lon == null) return null
+            return named
+                .minByOrNull { DriveAnalysis.metersBetween(it.latitude, it.longitude, lat, lon) }
+                ?.takeIf { DriveAnalysis.metersBetween(it.latitude, it.longitude, lat, lon) <= RADIUS_M }
+                ?.name
+        }
+        val labels = HashMap<Long, String>()
+        for (trip in trips) {
+            val insight = insights[trip.id] ?: continue
+            val from = nameAt(insight.startLat, insight.startLon)
+            val to = nameAt(insight.endLat, insight.endLon)
+            val label = when {
+                from != null && to != null && from == to -> "Around $from"
+                from != null && to != null -> "$from → $to"
+                from != null -> "From $from"
+                to != null -> "To $to"
+                else -> null
+            }
+            if (label != null) labels[trip.id] = label
+        }
+        return labels
+    }
 }
