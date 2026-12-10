@@ -120,7 +120,7 @@ def tour(suffix):
     launch()
     tap("Fuel")
     shot(f"04-fuel-{suffix}")
-    if tap("Add fill-up"):
+    if tap("Add a fill-up"):
         time.sleep(1.5)
         shot(f"05-add-fill-up-{suffix}")
         if find("Cancel"):
@@ -128,6 +128,8 @@ def tour(suffix):
     launch()
     tap("Garage")
     shot(f"06-garage-{suffix}")
+    if tap("Stats & badges"):
+        shot(f"06b-stats-{suffix}")
     launch()
     tap("Settings")
     shot(f"07-settings-{suffix}")
@@ -135,6 +137,20 @@ def tour(suffix):
     adb("shell", "am", "force-stop", PKG)
 
 
+def welcome():
+    """The first-run steps, shot before any permission is granted."""
+    launch()
+    shot("00-welcome")
+    if tap("Get started"):
+        shot("00b-welcome-permissions")
+        if tap("Continue without"):
+            shot("00c-welcome-car")
+    adb("shell", "am", "force-stop", PKG)
+
+
 if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else "light"
-    tour(mode)
+    if mode == "welcome":
+        welcome()
+    else:
+        tour(mode)

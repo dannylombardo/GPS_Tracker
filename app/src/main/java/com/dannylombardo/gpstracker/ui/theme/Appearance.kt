@@ -43,7 +43,7 @@ enum class Spacing(val label: String, val scale: Float) {
 
 /** How a page's title is shown. */
 enum class HeaderStyle(val label: String, val detail: String) {
-    Large("Large title", "Big title at the top of the page"),
+    Large("Large title", "Bigger title in the top bar on the main tabs"),
     Compact("Bar title", "Title stays in the top bar"),
     Centered("Centred", "Title centred in the top bar"),
 }

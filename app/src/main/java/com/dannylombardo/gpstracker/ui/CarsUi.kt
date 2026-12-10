@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -422,4 +423,109 @@ private fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit) {
         Spacer(Modifier.width(8.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium)
     }
+}
+
+/**
+ * The car switch for a page's top bar: the car you're looking at (or "All cars") with a
+ * drop-down to pick another, add one or manage them. Replaces the row of chips that used
+ * to sit under every title.
+ */
+@Composable
+internal fun CarMenuButton(viewModel: MainViewModel) {
+    val cars by viewModel.cars.collectAsStateWithLifecycle()
+    val viewedCarId by viewModel.viewedCarId.collectAsStateWithLifecycle()
+    var open by remember { mutableStateOf(false) }
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val label = when {
+        cars.size > 1 && viewedCarId == null -> "All cars"
+        else -> cars.firstOrNull { it.id == viewedCarId }?.name ?: cars.firstOrNull()?.name ?: "Car"
+    }
+    Box {
+        androidx.compose.material3.Surface(
+            onClick = { open = true },
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            modifier = Modifier
+                .padding(end = 4.dp)
+                .height(36.dp)
+                .widthIn(max = 150.dp),
+        ) {
+            Row(
+                Modifier.padding(start = 12.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.DirectionsCar, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Icon(Icons.Rounded.ExpandMore, contentDescription = "Change car", modifier = Modifier.size(18.dp))
+            }
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            val pick: (Long?) -> Unit = { id ->
+                open = false
+                haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                viewModel.viewCar(id)
+            }
+            if (cars.size > 1) {
+                DropdownMenuItem(
+                    text = { Text("All cars") },
+                    leadingIcon = { CheckOrSpace(viewedCarId == null) },
+                    onClick = { pick(null) },
+                )
+                cars.forEach { car ->
+                    DropdownMenuItem(
+                        text = { Text(car.name) },
+                        leadingIcon = { CheckOrSpace(viewedCarId == car.id) },
+                        onClick = { pick(car.id) },
+                    )
+                }
+                androidx.compose.material3.HorizontalDivider()
+                DropdownMenuItem(
+                    text = { Text("Manage cars") },
+                    leadingIcon = { Icon(Icons.Rounded.Garage, contentDescription = null) },
+                    onClick = {
+                        open = false
+                        viewModel.openCars()
+                    },
+                )
+            } else {
+                cars.firstOrNull()?.let { car ->
+                    DropdownMenuItem(
+                        text = { Text(car.name) },
+                        leadingIcon = { CheckOrSpace(true) },
+                        onClick = { open = false },
+                    )
+                    androidx.compose.material3.HorizontalDivider()
+                }
+                DropdownMenuItem(
+                    text = { Text("Add another car") },
+                    leadingIcon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+                    onClick = {
+                        open = false
+                        viewModel.openCars()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("Rename or edit cars") },
+                    leadingIcon = { Icon(Icons.Rounded.Garage, contentDescription = null) },
+                    onClick = {
+                        open = false
+                        viewModel.openCars()
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CheckOrSpace(checked: Boolean) {
+    if (checked) Icon(Icons.Rounded.Check, contentDescription = null) else Spacer(Modifier.size(24.dp))
 }

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.PauseCircleOutline
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -144,7 +145,16 @@ internal fun DriveDetailScreen(tripId: Long, viewModel: MainViewModel, onBack: (
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val fuelUpStats by viewModel.fuelUpStats.collectAsStateWithLifecycle()
     val cars by viewModel.cars.collectAsStateWithLifecycle()
+    val economyByCar by viewModel.economyByCar.collectAsStateWithLifecycle()
     val trip = loaded?.trip
+    // What the drive cost in fuel: the car's real L/100km at the last price paid for it.
+    val fuelCost: Double? = run {
+        val t = trip ?: return@run null
+        val economy = t.carId?.let { economyByCar[it] } ?: return@run null
+        val per100 = economy.averageLitresPer100Km ?: return@run null
+        val price = economy.fuelUps.maxByOrNull { it.time }?.pricePerLitre ?: return@run null
+        t.distanceMeters / 100_000.0 * per100 * price
+    }
     val primary = MaterialTheme.colorScheme.primary
     val route by produceState<RouteData?>(null, tripId, trip?.isManual, trip?.plannedRoute) {
         val current = loaded ?: return@produceState
@@ -227,7 +237,7 @@ internal fun DriveDetailScreen(tripId: Long, viewModel: MainViewModel, onBack: (
                     if (trip.isManual) {
                         ManualTripCard(trip, onEdit = { viewModel.openManualTrip(trip) })
                     } else {
-                        Stats(trip, route?.profile)
+                        Stats(trip, route?.profile, fuelCost)
                     }
                     route?.profile?.takeIf { it.speeds.size >= 2 }?.let { profile ->
                         SpeedCard(
@@ -385,9 +395,20 @@ private fun DriveSlider(
                 modifier = Modifier.padding(start = 4.dp),
             )
         }
+        // A light tick each time the slider crosses into another speed colour.
+        val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+        var lastBand by remember { mutableStateOf<SpeedBand?>(null) }
         Slider(
             value = fraction,
-            onValueChange = { onSelect(start + (it * span).toLong()) },
+            onValueChange = {
+                val time = start + (it * span).toLong()
+                val band = SpeedBand.of(profile.speedAt(time))
+                if (lastBand != null && band != lastBand) {
+                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                }
+                lastBand = band
+                onSelect(time)
+            },
             colors = SliderDefaults.colors(
                 thumbColor = MaterialTheme.colorScheme.primary,
                 activeTrackColor = MaterialTheme.colorScheme.primary,
@@ -548,25 +569,31 @@ private fun TimePoint(color: Color, label: String, time: String) {
 }
 
 @Composable
-private fun Stats(trip: Trip, profile: RouteProfile?) {
+private fun Stats(trip: Trip, profile: RouteProfile?, fuelCost: Double?) {
     val moving = profile?.movingMillis?.takeIf { it > 0 }
+    val movingAverage = profile?.movingAverageMetersPerSecond(trip.distanceMeters)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        trip.topSpeedMetersPerSecond?.let { top -> Dash(top * 3.6, trip.averageSpeedMetersPerSecond?.times(3.6)) }
-        StatRow {
-            StatTile(
-                Icons.Rounded.Speed,
-                "Average speed",
-                formatSpeed(trip.averageSpeedMetersPerSecond),
-                Modifier.weight(1f),
-                MaterialTheme.apple.blue,
-            )
-            StatTile(
-                Icons.AutoMirrored.Rounded.TrendingUp,
-                "Top speed",
-                formatSpeed(trip.topSpeedMetersPerSecond),
-                Modifier.weight(1f),
-                MaterialTheme.apple.red,
-            )
+        val top = trip.topSpeedMetersPerSecond
+        if (top != null) {
+            // The dial already shows top and average speed, so the tiles below add new figures instead.
+            Dash(top * 3.6, trip.averageSpeedMetersPerSecond?.times(3.6))
+        } else {
+            StatRow {
+                StatTile(
+                    Icons.Rounded.Speed,
+                    "Average speed",
+                    formatSpeed(trip.averageSpeedMetersPerSecond),
+                    Modifier.weight(1f),
+                    MaterialTheme.apple.blue,
+                )
+                StatTile(
+                    Icons.AutoMirrored.Rounded.TrendingUp,
+                    "Top speed",
+                    formatSpeed(trip.topSpeedMetersPerSecond),
+                    Modifier.weight(1f),
+                    MaterialTheme.apple.red,
+                )
+            }
         }
         StatRow {
             StatTile(Icons.Rounded.Timer, "Moving", moving?.let { formatDuration(it) } ?: "–", Modifier.weight(1f), MaterialTheme.apple.green)
@@ -578,13 +605,27 @@ private fun Stats(trip: Trip, profile: RouteProfile?) {
                 MaterialTheme.apple.orange,
             )
         }
-        profile?.movingAverageMetersPerSecond(trip.distanceMeters)?.let { movingAverage ->
-            Text(
-                "Average while moving: ${formatSpeed(movingAverage)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp),
-            )
+        if (movingAverage != null || fuelCost != null) {
+            StatRow {
+                if (movingAverage != null) {
+                    StatTile(
+                        Icons.Rounded.Speed,
+                        "Avg while moving",
+                        formatSpeed(movingAverage),
+                        Modifier.weight(1f),
+                        MaterialTheme.apple.blue,
+                    )
+                }
+                if (fuelCost != null) {
+                    StatTile(
+                        Icons.Rounded.LocalGasStation,
+                        "Fuel cost, about",
+                        formatMoney(fuelCost),
+                        Modifier.weight(1f),
+                        MaterialTheme.apple.orange,
+                    )
+                }
+            }
         }
     }
 }

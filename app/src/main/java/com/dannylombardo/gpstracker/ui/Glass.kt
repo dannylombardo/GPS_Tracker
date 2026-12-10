@@ -62,6 +62,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -128,11 +130,33 @@ internal fun GlassCard(
     contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // Tappable cards sink a touch under your finger, so a tap feels like it landed.
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        if (pressed && onClick != null) 0.98f else 1f,
+        animationSpec = androidx.compose.animation.core.spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow),
+        label = "press",
+    )
     Column(
         modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .fillMaxWidth()
             .cardSurface(shape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(
+                        interactionSource = interaction,
+                        indication = androidx.compose.foundation.LocalIndication.current,
+                        onClick = onClick,
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .padding(contentPadding),
         content = content,
     )
@@ -223,11 +247,12 @@ internal fun PageScaffold(
     bottomSpace: Dp = 0.dp,
     bottomBar: (@Composable BoxScope.() -> Unit)? = null,
     topTabs: (@Composable () -> Unit)? = null,
+    subBar: (@Composable () -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val status = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val tabsHeight = if (topTabs != null) TopTabsHeight else 0.dp
+    val tabsHeight = (if (topTabs != null) TopTabsHeight else 0.dp) + (if (subBar != null) SubBarHeight else 0.dp)
     val padding = PaddingValues(top = status + TopBarHeight + tabsHeight, bottom = nav + bottomSpace)
     val header = LocalLayoutStyle.current.header
     Box(modifier.fillMaxSize()) {
@@ -236,14 +261,17 @@ internal fun PageScaffold(
         Column(Modifier.align(Alignment.TopCenter)) {
             AppTopBar(
                 title = title,
-                // Without large titles on the page, the bar always shows the title.
-                showTitle = showTitle || header != HeaderStyle.Large,
+                // The title always lives in the bar now, so content starts right under it.
+                // Main tabs get a bigger title in the Large header style.
+                showTitle = true,
+                large = header == HeaderStyle.Large && onBack == null,
                 centered = header == HeaderStyle.Centered,
                 raised = scrolled,
                 onBack = onBack,
                 actions = actions,
             )
             topTabs?.invoke()
+            subBar?.invoke()
         }
         bottomBar?.invoke(this)
     }
@@ -252,11 +280,15 @@ internal fun PageScaffold(
 /** Height of the tab row under the top bar, in the Top tabs layout. */
 internal val TopTabsHeight = 48.dp
 
+/** Height of a page's own switch row pinned under the top bar (e.g. the Garage tab's My car / Stats). */
+internal val SubBarHeight = 52.dp
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AppTopBar(
     title: String,
     showTitle: Boolean,
+    large: Boolean,
     centered: Boolean,
     raised: Boolean,
     onBack: (() -> Unit)?,
@@ -273,6 +305,7 @@ private fun AppTopBar(
             title,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            style = if (large) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
             modifier = Modifier.alpha(titleAlpha),
         )
     }
@@ -376,13 +409,10 @@ internal fun GlassTextButton(
  */
 @Composable
 internal fun LargeTitle(title: String, subtitle: String? = null) {
-    val large = LocalLayoutStyle.current.header == HeaderStyle.Large
-    if (!large && subtitle == null) return
-    Column(Modifier.padding(start = 4.dp, top = if (large) 8.dp else 0.dp, bottom = 8.dp)) {
-        if (large) {
-            Text(title, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
-        }
-        if (subtitle != null) {
+    // The title itself is in the top bar; only the line under it shows here.
+    if (subtitle == null) return
+    Column(Modifier.padding(start = 4.dp, bottom = 4.dp)) {
+        run {
             Text(
                 subtitle,
                 style = MaterialTheme.typography.bodyMedium,

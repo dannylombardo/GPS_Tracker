@@ -80,9 +80,21 @@ internal fun StatsScreen(vm: GarageViewModel, listState: LazyListState, padding:
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { LargeTitle("Stats", subtitle = "Records, badges and fun facts") }
 
-        summary?.let { f -> item(key = "lifetime") { LifetimeCard(f) } }
+        if (summary?.driveCount == 0) {
+            // Nothing driven yet: say what fills this page instead of rows of zeros.
+            item(key = "empty") {
+                com.dannylombardo.gpstracker.ui.GlassCard {
+                    Text("Your stats start with your first drive", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Lifetime kilometres, personal bests, badges and monthly recaps fill in here as you drive.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        summary?.takeIf { it.driveCount > 0 }?.let { f -> item(key = "lifetime") { LifetimeCard(f) } }
 
         item(key = "badges-title") {
             SectionTitle(

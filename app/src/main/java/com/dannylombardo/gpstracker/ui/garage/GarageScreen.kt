@@ -146,23 +146,7 @@ internal fun GarageScreen(vm: GarageViewModel, listState: LazyListState, padding
                 onClick = { vm.open(GaragePage.FuelPlanner) },
             )
         }
-
-        item(key = "data") {
-            GlassCard(onClick = { vm.open(GaragePage.Data) }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconTile(Icons.Rounded.Folder, MaterialTheme.apple.indigo)
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Export & backup", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "CSV, PDF report, backup and restore",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
+        // Export & backup lives in Settings > Your data.
     }
 }
 

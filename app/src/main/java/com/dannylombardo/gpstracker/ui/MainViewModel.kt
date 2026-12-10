@@ -260,6 +260,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var searchBias: Place? = null
 
     /** Whether the Settings page is open. */
+    private val onboardingPrefs = application.getSharedPreferences("onboarding", android.content.Context.MODE_PRIVATE)
+
+    // The welcome steps show on a fresh install (no location access yet), once.
+    private val _onboardingOpen = MutableStateFlow(
+        !onboardingPrefs.getBoolean("done", false) && !Permissions.hasLocation(application),
+    )
+    val onboardingOpen: StateFlow<Boolean> = _onboardingOpen.asStateFlow()
+
+    fun openOnboarding() {
+        _onboardingOpen.value = true
+    }
+
+    fun finishOnboarding() {
+        onboardingPrefs.edit().putBoolean("done", true).apply()
+        _onboardingOpen.value = false
+        refresh()
+    }
+
     private val _settingsOpen = MutableStateFlow(false)
     val settingsOpen: StateFlow<Boolean> = _settingsOpen.asStateFlow()
 

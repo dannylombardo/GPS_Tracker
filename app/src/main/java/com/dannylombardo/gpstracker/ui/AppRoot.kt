@@ -1,6 +1,14 @@
 package com.dannylombardo.gpstracker.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.runtime.State
@@ -79,7 +87,6 @@ private enum class Tab(val label: String, val selectedIcon: ImageVector, val ico
     Drives("Drives", Icons.Rounded.DirectionsCar, Icons.Outlined.DirectionsCar),
     Fuel("Fuel", Icons.Rounded.LocalGasStation, Icons.Outlined.LocalGasStation),
     Garage("Garage", Icons.Rounded.Garage, Icons.Outlined.Garage),
-    Stats("Stats", Icons.Rounded.EmojiEvents, Icons.Outlined.EmojiEvents),
     Racing("Racing", Icons.Rounded.SportsScore, Icons.Outlined.SportsScore),
 }
 
@@ -142,6 +149,8 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel, racing: RacingVie
     val suggestedPlaces by viewModel.suggestedPlaces.collectAsStateWithLifecycle()
     val countUp by viewModel.countUp.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(Tab.Drives) }
+    // The Garage tab holds two views: the car itself, and its stats and badges.
+    var garageSection by rememberSaveable { mutableStateOf(GarageSection.Car) }
     // Kept out here so each tab is scrolled where you left it after visiting a drive.
     val drivesList = rememberLazyListState()
     val fuelList = rememberLazyListState()
@@ -160,6 +169,7 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel, racing: RacingVie
         garage.tabRequests.collect {
             viewModel.closeTrip()
             tab = Tab.Garage
+            garageSection = GarageSection.Car
         }
     }
     LaunchedEffect(Unit) {
@@ -207,7 +217,8 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel, racing: RacingVie
         }
     }
 
-    CompositionLocalProvider(LocalCountUp provides countUp) {
+    val driveLabels by garage.driveLabels.collectAsStateWithLifecycle()
+    CompositionLocalProvider(LocalCountUp provides countUp, LocalDriveLabels provides driveLabels) {
     Box(Modifier.fillMaxSize()) {
         // Lets a drive's route thumbnail grow into its map when the drive opens, and shrink back.
         SharedTransitionLayout {
@@ -215,14 +226,17 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel, racing: RacingVie
         AnimatedContent(
             targetState = page,
             transitionSpec = {
+                // Material's emphasized motion: pages glide in fast and settle softly, and the
+                // page underneath drifts a little the other way, like Android's own apps.
                 val opening = targetState.depth > initialState.depth
-                val motion = tween<IntOffset>(380)
+                val enter = tween<IntOffset>(400, easing = EmphasizedDecelerate)
+                val exit = tween<IntOffset>(400, easing = EmphasizedDecelerate)
                 if (opening) {
-                    (slideInHorizontally(motion) { it } + fadeIn()) togetherWith
-                        (slideOutHorizontally(motion) { -it / 4 } + fadeOut())
+                    (slideInHorizontally(enter) { it / 3 } + fadeIn(tween(250, delayMillis = 50))) togetherWith
+                        (slideOutHorizontally(exit) { -it / 6 } + fadeOut(tween(200)))
                 } else {
-                    (slideInHorizontally(motion) { -it / 4 } + fadeIn()) togetherWith
-                        (slideOutHorizontally(motion) { it } + fadeOut())
+                    (slideInHorizontally(enter) { -it / 6 } + fadeIn(tween(250, delayMillis = 50))) togetherWith
+                        (slideOutHorizontally(exit) { it / 3 } + fadeOut(tween(200)))
                 }
             },
             label = "page",
@@ -240,6 +254,8 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel, racing: RacingVie
                 Page.Tabs -> TabsPage(
                     tab = tab,
                     onTab = { tab = it },
+                    garageSection = garageSection,
+                    onGarageSection = { garageSection = it },
                     viewModel = viewModel,
                     drivesList = drivesList,
                     fuelList = fuelList,
@@ -285,13 +301,23 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel, racing: RacingVie
         // Racing's live timer and run/session pages, the same way.
         RacingOverlay(racing)
 
+        // The welcome steps on a fresh install, over everything.
+        val onboarding by viewModel.onboardingOpen.collectAsStateWithLifecycle()
+        androidx.compose.animation.AnimatedVisibility(
+            visible = onboarding,
+            enter = fadeIn(),
+            exit = fadeOut(tween(250)) + scaleOut(tween(250), targetScale = 1.04f),
+        ) {
+            OnboardingScreen(viewModel)
+        }
+
         SnackbarHost(
             snackbar,
             Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 // Clear of the navigation bar when it's showing.
-                .padding(bottom = if (page == Page.Tabs) barSpace + 80.dp else 8.dp),
+                .padding(bottom = if (page == Page.Tabs) barSpace + 8.dp else 8.dp),
         ) { data ->
             Snackbar(
                 data,
@@ -311,6 +337,8 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel, racing: RacingVie
 private fun TabsPage(
     tab: Tab,
     onTab: (Tab) -> Unit,
+    garageSection: GarageSection,
+    onGarageSection: (GarageSection) -> Unit,
     viewModel: MainViewModel,
     drivesList: LazyListState,
     fuelList: LazyListState,
@@ -323,8 +351,7 @@ private fun TabsPage(
     val list = when (tab) {
         Tab.Drives -> drivesList
         Tab.Fuel -> fuelList
-        Tab.Garage -> garageList
-        Tab.Stats -> statsList
+        Tab.Garage -> if (garageSection == GarageSection.Car) garageList else statsList
         Tab.Racing -> racingList
     }
     val scrolled by list.scrolledState()
@@ -336,58 +363,71 @@ private fun TabsPage(
     if (nav == NavStyle.Rail) {
         AppNavigationRail(items = items, selected = tab.ordinal, onSelect = { onTab(Tab.entries[it]) })
     }
+    val haptics = LocalHapticFeedback.current
+    val selectTab: (Int) -> Unit = { index ->
+        if (index != tab.ordinal) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        onTab(Tab.entries[index])
+    }
     PageScaffold(
         title = tab.label,
         scrolled = scrolled,
         showTitle = titleGone,
         modifier = Modifier.weight(1f),
-        bottomSpace = if (tab == Tab.Garage || tab == Tab.Stats || tab == Tab.Racing) barSpace else barSpace + 72.dp,
+        bottomSpace = barSpace,
         topTabs = if (nav == NavStyle.Top) {
-            { AppTopTabs(items, tab.ordinal, onSelect = { onTab(Tab.entries[it]) }, raised = scrolled) }
+            { AppTopTabs(items, tab.ordinal, onSelect = selectTab, raised = scrolled) }
+        } else {
+            null
+        },
+        subBar = if (tab == Tab.Garage) {
+            { GarageSwitcher(garageSection, onGarageSection, raised = scrolled) }
         } else {
             null
         },
         actions = {
+            // Each tab's own actions sit in the bar, so nothing floats over the page.
+            when (tab) {
+                Tab.Drives -> {
+                    CarMenuButton(viewModel)
+                    GlassIconButton(Icons.Rounded.Add, contentDescription = "Add a trip", onClick = { viewModel.openManualTrip() })
+                }
+                Tab.Fuel -> {
+                    CarMenuButton(viewModel)
+                    GlassIconButton(Icons.Rounded.Add, contentDescription = "Add a fill-up", onClick = { viewModel.openFuelUp() })
+                }
+                Tab.Garage, Tab.Racing -> Unit
+            }
             GlassIconButton(Icons.Rounded.Settings, contentDescription = "Settings", onClick = viewModel::openSettings)
         },
         bottomBar = {
-            // The tab's main action, as a Material floating action button above the navigation bar.
-            // It shows its label at the top of the list and shrinks to the icon once you scroll.
-            val fab: Pair<String, () -> Unit>? = when (tab) {
-                Tab.Drives -> "Add trip" to { viewModel.openManualTrip() }
-                Tab.Fuel -> "Add fill-up" to { viewModel.openFuelUp() }
-                Tab.Garage, Tab.Stats, Tab.Racing -> null
-            }
-            if (fab != null) {
-                // Tucks away while you scroll down so it never sits on top of what you're reading,
-                // and comes back as soon as you scroll up or reach the top.
-                HidingFab(
-                    label = fab.first,
-                    onClick = fab.second,
-                    shown = list.showWhileScrollingUp().value,
-                    expanded = !scrolled,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .navigationBarsPadding()
-                        .padding(end = 16.dp, bottom = barSpace + 16.dp),
-                )
-            }
             if (nav != NavStyle.Rail && nav != NavStyle.Top) {
                 AppNavigationBar(
                     items = items,
                     selected = tab.ordinal,
-                    onSelect = { onTab(Tab.entries[it]) },
+                    onSelect = selectTab,
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
         },
     ) { padding ->
-        Crossfade(targetState = tab, label = "tab") { shown ->
+        // Material's fade-through: the old tab fades out, the new one fades in while settling from slightly smaller.
+        AnimatedContent(
+            targetState = tab to garageSection,
+            transitionSpec = {
+                (fadeIn(tween(210, delayMillis = 90, easing = LinearOutSlowInEasing)) +
+                    scaleIn(tween(210, delayMillis = 90, easing = LinearOutSlowInEasing), initialScale = 0.96f)) togetherWith
+                    fadeOut(tween(90, easing = FastOutLinearInEasing))
+            },
+            label = "tab",
+        ) { (shown, section) ->
             when (shown) {
                 Tab.Drives -> DrivesScreen(viewModel, drivesList, padding)
                 Tab.Fuel -> FuelScreen(viewModel, fuelList, padding)
-                Tab.Garage -> GarageScreen(garage, garageList, padding)
-                Tab.Stats -> StatsScreen(garage, statsList, padding)
+                Tab.Garage -> if (section == GarageSection.Car) {
+                    GarageScreen(garage, garageList, padding)
+                } else {
+                    StatsScreen(garage, statsList, padding)
+                }
                 Tab.Racing -> RacingScreen(racing, racingList, padding)
             }
         }
@@ -395,38 +435,32 @@ private fun TabsPage(
     }
 }
 
-/** True at the top of the list and while scrolling up; false once you scroll down. */
-@Composable
-private fun LazyListState.showWhileScrollingUp(): State<Boolean> {
-    val shown = remember(this) { mutableStateOf(true) }
-    LaunchedEffect(this) {
-        var last = firstVisibleItemIndex to firstVisibleItemScrollOffset
-        snapshotFlow { firstVisibleItemIndex to firstVisibleItemScrollOffset }.collect { now ->
-            val atTop = now.first == 0 && now.second < 8
-            val down = now.first > last.first || (now.first == last.first && now.second > last.second)
-            if (now != last) shown.value = atTop || !down
-            last = now
-        }
-    }
-    return shown
-}
+/** The two halves of the Garage tab. */
+internal enum class GarageSection(val label: String) { Car("My car"), Stats("Stats & badges") }
 
-/** The tab's floating add button, which scales away while hidden. Kept outside any Row so the plain AnimatedVisibility is used. */
+/** The My car / Stats switch pinned under the Garage tab's top bar. */
 @Composable
-private fun HidingFab(label: String, onClick: () -> Unit, shown: Boolean, expanded: Boolean, modifier: Modifier) {
-    androidx.compose.animation.AnimatedVisibility(
-        visible = shown,
-        enter = scaleIn() + fadeIn(),
-        exit = scaleOut() + fadeOut(),
-        modifier = modifier,
+private fun GarageSwitcher(section: GarageSection, onSelect: (GarageSection) -> Unit, raised: Boolean) {
+    val container by animateColorAsState(
+        if (raised) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface,
+        label = "switcher",
+    )
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(SubBarHeight)
+            .background(container)
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        ExtendedFloatingActionButton(
-            text = { Text(label) },
-            icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-            onClick = onClick,
-            expanded = expanded,
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        SegmentedControl(
+            options = GarageSection.entries.map { it.label },
+            selected = section.ordinal,
+            onSelect = { onSelect(GarageSection.entries[it]) },
+            icons = listOf(Icons.Rounded.Garage, Icons.Rounded.EmojiEvents),
         )
     }
 }
+
+/** Material 3's emphasized decelerate curve, for things arriving on screen. */
+internal val EmphasizedDecelerate = androidx.compose.animation.core.CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
