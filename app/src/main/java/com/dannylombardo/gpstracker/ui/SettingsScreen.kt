@@ -5,6 +5,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.DirectionsCar
 import com.dannylombardo.gpstracker.tracking.Permissions
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.Alignment
@@ -52,6 +53,7 @@ internal fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
     val countUp by viewModel.countUp.collectAsStateWithLifecycle()
     val stationSpotting by viewModel.stationSpotting.collectAsStateWithLifecycle()
     val carBluetooth by viewModel.carBluetooth.collectAsStateWithLifecycle()
+    val autoTrack by viewModel.autoTrack.collectAsStateWithLifecycle()
     val pairedDevices by viewModel.pairedDevices.collectAsStateWithLifecycle()
     val pickedCarDevices by viewModel.pickedCarDevices.collectAsStateWithLifecycle()
     val activeCar by viewModel.activeCar.collectAsStateWithLifecycle()
@@ -165,6 +167,24 @@ internal fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                         "has stopped."
                 },
             ) {
+                val autoOn = autoTrack && permissions.canAutoTrack
+                GroupedRow(
+                    "Auto-detect drives",
+                    icon = Icons.Rounded.DirectionsCar,
+                    iconColor = MaterialTheme.apple.green,
+                    subtitle = when {
+                        !permissions.canAutoTrack -> "Finish setup on the Drives tab first"
+                        autoOn -> "Drives record by themselves"
+                        else -> "Off: start drives yourself"
+                    },
+                    trailing = {
+                        AppSwitch(
+                            checked = autoOn,
+                            enabled = permissions.canAutoTrack,
+                            onCheckedChange = viewModel::setAutoTrack,
+                        )
+                    },
+                )
                 GroupedRow(
                     "Car Bluetooth",
                     icon = Icons.Rounded.Bluetooth,
