@@ -15,6 +15,7 @@ import com.dannylombardo.gpstracker.data.FuelHistory
 import com.dannylombardo.gpstracker.data.FuelUpRepository
 import com.dannylombardo.gpstracker.data.RoutePoint
 import com.dannylombardo.gpstracker.data.RouteProfile
+import com.dannylombardo.gpstracker.data.RouteSmoother
 import com.dannylombardo.gpstracker.data.Trip
 import com.dannylombardo.gpstracker.data.TripRepository
 import com.dannylombardo.gpstracker.data.WeeklySummary
@@ -403,7 +404,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (trip.isManual) {
                 trip.plannedRoute?.let(Polyline::decode).orEmpty()
             } else {
-                RouteProfile.thin(repository.routePoints(trip.id), maxPoints = 120)
+                RouteProfile.thin(RouteSmoother.smooth(repository.routePoints(trip.id)), maxPoints = 160)
                     .map { LatLon(it.latitude, it.longitude) }
             }
         }.also { routePreviews[trip.id] = it }

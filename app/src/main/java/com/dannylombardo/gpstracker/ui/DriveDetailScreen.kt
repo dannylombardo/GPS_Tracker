@@ -66,6 +66,7 @@ import com.dannylombardo.gpstracker.data.DriveBin
 import com.dannylombardo.gpstracker.data.Driver
 import com.dannylombardo.gpstracker.data.RoutePoint
 import com.dannylombardo.gpstracker.data.RouteProfile
+import com.dannylombardo.gpstracker.data.RouteSmoother
 import com.dannylombardo.gpstracker.data.SpeedBand
 import com.dannylombardo.gpstracker.data.SpeedRuns
 import com.dannylombardo.gpstracker.data.Trip
@@ -172,10 +173,13 @@ internal fun DriveDetailScreen(tripId: Long, viewModel: MainViewModel, onBack: (
         }
         val points = viewModel.routePoints(tripId)
         value = withContext(Dispatchers.Default) {
+            // The map draws a smoothed line that curves with the road; the speed chart
+            // keeps using the raw fixes so it reads exactly as before.
+            val smooth = RouteSmoother.smooth(points)
             RouteData(
-                fixes = points.sortedBy { it.time },
-                points = points.map { LatLon(it.latitude, it.longitude) },
-                stretches = SpeedRuns.of(points).map { run ->
+                fixes = smooth,
+                points = smooth.map { LatLon(it.latitude, it.longitude) },
+                stretches = SpeedRuns.of(smooth).map { run ->
                     ColoredStretch(run.band.color(), run.points.map { LatLon(it.latitude, it.longitude) })
                 },
                 profile = RouteProfile.of(points),
