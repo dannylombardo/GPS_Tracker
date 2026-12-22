@@ -45,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -54,6 +55,7 @@ import com.dannylombardo.gpstracker.garage.PlaceKind
 import com.dannylombardo.gpstracker.garage.Places
 import com.dannylombardo.gpstracker.garage.Records
 import com.dannylombardo.gpstracker.ui.GlassCard
+import com.dannylombardo.gpstracker.ui.AppSwitch
 import com.dannylombardo.gpstracker.ui.GroupedRow
 import com.dannylombardo.gpstracker.ui.GroupedSection
 import com.dannylombardo.gpstracker.ui.RowDivider
@@ -185,6 +187,7 @@ internal fun BadgeCard(badge: Records.Badge, modifier: Modifier) {
 @Composable
 internal fun PlacesScreen(vm: GarageViewModel, onBack: () -> Unit) {
     val places by vm.places.collectAsStateWithLifecycle()
+    val showAddresses by vm.showAddresses.collectAsStateWithLifecycle()
     var naming by remember { mutableStateOf<Places.Place?>(null) }
     val p = places
     GarageList(title = "Places", subtitle = "Where you go most", onBack = onBack) {
@@ -193,7 +196,7 @@ internal fun PlacesScreen(vm: GarageViewModel, onBack: () -> Unit) {
                 GlassCard {
                     Text(
                         "Places show up once you've started or ended at least ${Places.MIN_VISITS} drives in the same spot. " +
-                            "They're worked out on your phone from your drives; nothing is looked up online.",
+                            "They're worked out on your phone from your drives.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -216,7 +219,7 @@ internal fun PlacesScreen(vm: GarageViewModel, onBack: () -> Unit) {
         }
         item { SectionTitle("Regular spots", trailing = "${p.places.size}") }
         item {
-            GroupedSection(footer = "Tap a place to name it. The app guesses Home and Work from when you leave and arrive.") {
+            GroupedSection(footer = "Tap a place to name it or see where it is. The app guesses Home and Work from when you leave and arrive.") {
                 p.places.forEachIndexed { i, place ->
                     if (i > 0) RowDivider()
                     GroupedRow(
@@ -231,16 +234,39 @@ internal fun PlacesScreen(vm: GarageViewModel, onBack: () -> Unit) {
                             PlaceKind.WORK -> MaterialTheme.apple.blue
                             PlaceKind.OTHER -> MaterialTheme.apple.teal
                         },
-                        subtitle = "${place.visits} visits · last ${shortDate(place.lastVisit)}",
+                        subtitle = placeSubtitle(place),
                         showChevron = true,
                         onClick = { naming = place },
                     )
                 }
             }
         }
+        item {
+            GroupedSection(
+                footer = "Looks up each regular place's address on OpenStreetMap (through Photon). Only the place's " +
+                    "location is sent, once per place, and the answer is kept on your phone. Turn it off to stop " +
+                    "and forget the addresses.",
+            ) {
+                GroupedRow(
+                    "Show addresses",
+                    icon = Icons.Rounded.Place,
+                    iconColor = MaterialTheme.apple.teal,
+                    trailing = { AppSwitch(checked = showAddresses, onCheckedChange = vm::setShowAddresses) },
+                )
+            }
+        }
     }
+    val context = LocalContext.current
     naming?.let { place ->
-        var name by remember(place) { mutableStateOf(if (place.savedId != null) place.name else if (place.kind == PlaceKind.OTHER) "" else place.name) }
+        var name by remember(place) {
+            mutableStateOf(
+                when {
+                    place.savedId != null -> place.name
+                    place.kind == PlaceKind.OTHER -> place.address?.title.orEmpty()
+                    else -> place.name
+                },
+            )
+        }
         var kind by remember(place) { mutableStateOf(place.kind) }
         AlertDialog(
             onDismissRequest = { naming = null },
@@ -262,11 +288,23 @@ internal fun PlacesScreen(vm: GarageViewModel, onBack: () -> Unit) {
                         },
                     )
                     OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
-                    Text(
-                        String.format(java.util.Locale.US, "%.4f, %.4f", place.latitude, place.longitude),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    place.address?.let { a ->
+                        Column {
+                            Text(a.title, style = MaterialTheme.typography.bodyMedium)
+                            a.detail?.let {
+                                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            String.format(java.util.Locale.US, "%.4f, %.4f", place.latitude, place.longitude),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = { openInMaps(context, place) }) { Text("Open in Maps") }
+                    }
                 }
             },
             confirmButton = {
@@ -404,5 +442,29 @@ internal fun DataScreen(vm: GarageViewModel, onBack: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = { confirmRestore = null }) { Text("Cancel") } },
         )
+    }
+}
+
+/** Under a place's name: its address (or town, when the name already is the address), then visits. */
+private fun placeSubtitle(place: Places.Place): String {
+    val a = place.address
+    val where = when {
+        a == null -> null
+        place.name == a.title -> a.detail
+        else -> a.street ?: a.title
+    }
+    return listOfNotNull(where, "${place.visits} visits", "last ${shortDate(place.lastVisit)}").joinToString(" · ")
+}
+
+/** Shows the place in whatever maps app the phone has. */
+private fun openInMaps(context: android.content.Context, place: Places.Place) {
+    val label = android.net.Uri.encode(place.name)
+    val uri = android.net.Uri.parse(
+        String.format(java.util.Locale.US, "geo:%.6f,%.6f?q=%.6f,%.6f(%s)", place.latitude, place.longitude, place.latitude, place.longitude, label),
+    )
+    try {
+        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri))
+    } catch (e: android.content.ActivityNotFoundException) {
+        android.widget.Toast.makeText(context, "No maps app found", android.widget.Toast.LENGTH_SHORT).show()
     }
 }

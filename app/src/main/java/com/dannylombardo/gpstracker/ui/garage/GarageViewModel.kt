@@ -25,6 +25,7 @@ import com.dannylombardo.gpstracker.garage.Maintenance
 import com.dannylombardo.gpstracker.garage.MaintenanceItem
 import com.dannylombardo.gpstracker.garage.MaintenanceLog
 import com.dannylombardo.gpstracker.garage.PdfReport
+import com.dannylombardo.gpstracker.garage.PlaceAddresses
 import com.dannylombardo.gpstracker.garage.PlaceKind
 import com.dannylombardo.gpstracker.garage.Places
 import com.dannylombardo.gpstracker.garage.Recap
@@ -210,9 +211,53 @@ class GarageViewModel(application: Application) : AndroidViewModel(application) 
         com.dannylombardo.gpstracker.garage.FunStats.of(trips, fuelUps, zone)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val places: StateFlow<Places.Summary?> = combine(allTrips, insightMap, savedPlaces) { trips, insights, saved ->
-        Places.summarise(trips.filter { it.countsAsMine }, insights, saved, zone)
+    private val _showAddresses = MutableStateFlow(GaragePrefs.placeAddresses(application))
+
+    /** Whether regular places get their street address looked up online. */
+    val showAddresses: StateFlow<Boolean> = _showAddresses.asStateFlow()
+
+    /** Addresses already looked up, kept on the phone. */
+    private val addresses = MutableStateFlow(if (_showAddresses.value) PlaceAddresses.load(application) else emptyList())
+
+    val places: StateFlow<Places.Summary?> = combine(allTrips, insightMap, savedPlaces, addresses) { trips, insights, saved, known ->
+        Places.summarise(trips.filter { it.countsAsMine }, insights, saved, zone, known)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Spots already asked about this session, so a failed lookup isn't repeated over and over. */
+    private val askedAbout = mutableSetOf<Pair<Double, Double>>()
+
+    init {
+        // Look up an address for each regular place that doesn't have one yet, one at a time.
+        viewModelScope.launch {
+            combine(places, _showAddresses) { summary, on -> if (on) summary else null }
+                .debounce(1_000)
+                .collect { summary ->
+                    val missing = summary?.places.orEmpty().filter { it.address == null && (it.latitude to it.longitude) !in askedAbout }
+                    for (place in missing) {
+                        if (!_showAddresses.value) break
+                        askedAbout += place.latitude to place.longitude
+                        val found = PlaceAddresses.lookUp(place.latitude, place.longitude) ?: continue
+                        val list = addresses.value + found
+                        PlaceAddresses.save(app, list)
+                        addresses.value = list
+                        // Photon is a free service: keep it to about one request a second.
+                        kotlinx.coroutines.delay(1_100)
+                    }
+                }
+        }
+    }
+
+    fun setShowAddresses(on: Boolean) {
+        GaragePrefs.setPlaceAddresses(app, on)
+        _showAddresses.value = on
+        if (on) {
+            askedAbout.clear()
+        } else {
+            // Turning it off forgets the addresses too, so places go back to "Spot 1" and so on.
+            PlaceAddresses.clear(app)
+            addresses.value = emptyList()
+        }
+    }
 
     /** "Home → Work" names for drives that start or end at a named place, by trip id. */
     val driveLabels: StateFlow<Map<Long, String>> = combine(allTrips, insightMap, places) { trips, insights, summary ->
