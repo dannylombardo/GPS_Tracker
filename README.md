@@ -103,9 +103,9 @@ Protect may warn that the app isn't from the Play Store (tap **More details → 
 
 Every merge to `main` rebuilds the APK and replaces it on the
 [latest release](https://github.com/dannylombardo/GPS_Tracker/releases/latest), so the link above
-always gets the newest version. To update, download and install it again. The debug signing key
-is checked in at `app/debug.keystore`, so newer builds install over older ones without losing
-data.
+always gets the newest version. To update, download and install it again. The downloadable APK
+is the shrunk release build, signed with the key checked in at `app/debug.keystore` (the same
+key every earlier download used), so newer builds install over older ones without losing data.
 
 Pull request builds aren't released. Their APK is attached to the workflow run under
 **Actions → Android build → Artifacts → gps-tracker-debug-apk**, which needs a GitHub sign-in
@@ -117,4 +117,5 @@ which is handy for testing.
 
 ## Building locally
 
-Open the project in Android Studio, or run `./gradlew assembleDebug` with the Android SDK installed.
+Open the project in Android Studio, or run `./gradlew assembleRelease` (the shrunk APK people
+install) or `./gradlew assembleDebug` (unshrunk, with emulator code) with the Android SDK installed.

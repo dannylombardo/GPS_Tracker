@@ -1,6 +1,7 @@
 name: Screenshots
 
-# Builds the debug APK, fills it with demo drives and fill-ups on an emulator, and saves
+# Builds the shrunk app (the "qa" build: release code, but debuggable so the database can
+# be seeded, plus emulator code), fills it with demo drives and fill-ups on an emulator, and saves
 # light and dark screenshots of the main screens as the "screenshots" artifact. Runs on
 # pull requests that change the UI, and by hand from the Actions tab.
 on:
@@ -8,6 +9,8 @@ on:
     paths:
       - "app/src/main/java/com/dannylombardo/gpstracker/ui/**"
       - "app/src/main/res/**"
+      - "app/build.gradle.kts"
+      - "app/proguard-rules.pro"
       - ".github/screenshots/**"
       - ".github/workflows/screenshots.yml"
   workflow_dispatch:
@@ -28,8 +31,8 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Debug APK
-        run: ./gradlew --no-daemon assembleDebug
+      - name: QA APK
+        run: ./gradlew --no-daemon assembleQa
 
       - name: Enable KVM
         run: |

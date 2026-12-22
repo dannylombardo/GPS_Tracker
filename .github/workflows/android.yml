@@ -21,14 +21,16 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Unit tests and debug APK
-        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+      # The release APK is the shrunk one (see app/build.gradle.kts), signed with the
+      # same key as before so it installs over earlier downloads.
+      - name: Unit tests and APK
+        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: gps-tracker-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/release/*.apk
 
       - name: Upload Room schema
         uses: actions/upload-artifact@v4
@@ -44,7 +46,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk gps-tracker.apk
+          cp app/build/outputs/apk/release/app-release.apk gps-tracker.apk
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest gps-tracker.apk \
             --title "Driven (latest build)" \

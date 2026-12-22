@@ -7,7 +7,7 @@ adb wait-for-device
 sleep 30
 adb shell settings put global hide_error_dialogs 1 || true
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/qa/app-qa.apk
 adb shell settings put system time_12_24 12 || true
 # The welcome steps only show before location is allowed.
 adb shell cmd uimode night no
