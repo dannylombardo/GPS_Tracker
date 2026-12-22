@@ -28,14 +28,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dannylombardo.gpstracker.garage.DriveAnalysis
-import com.dannylombardo.gpstracker.garage.FuelPlan
 import com.dannylombardo.gpstracker.ui.AppSwitch
 import com.dannylombardo.gpstracker.ui.GlassCard
 import com.dannylombardo.gpstracker.ui.GroupedRow
 import com.dannylombardo.gpstracker.ui.GroupedSection
 import com.dannylombardo.gpstracker.ui.RowDivider
 import com.dannylombardo.gpstracker.ui.SectionTitle
-import com.dannylombardo.gpstracker.ui.TintedButton
 import com.dannylombardo.gpstracker.ui.formatConsumption
 import com.dannylombardo.gpstracker.ui.formatDuration
 import com.dannylombardo.gpstracker.ui.formatMoney

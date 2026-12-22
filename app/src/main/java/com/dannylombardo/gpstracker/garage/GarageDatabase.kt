@@ -32,9 +32,6 @@ interface GarageDao {
     suspend fun itemCount(carId: Long): Int
 
     @Insert
-    suspend fun insertItem(item: MaintenanceItem): Long
-
-    @Insert
     suspend fun insertItems(items: List<MaintenanceItem>)
 
     @Upsert

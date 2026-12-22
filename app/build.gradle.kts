@@ -14,10 +14,8 @@ android {
         applicationId = "com.dannylombardo.gpstracker"
         minSdk = 29
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.9.0"
-        // The map library ships native code; phones are ARM, x86_64 is for the emulator.
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+        versionCode = 10
+        versionName = "0.10.0"
     }
 
     signingConfigs {
@@ -31,10 +29,36 @@ android {
         }
     }
 
+    // The map library ships native code for each kind of processor. Phones are ARM
+    // (arm64 for anything recent, armeabi-v7a for older ones); x86_64 is only for the emulator.
+    val phoneAbis = listOf("arm64-v8a", "armeabi-v7a")
+    val emulatorAbis = phoneAbis + "x86_64"
+
     buildTypes {
+        // The APK people install (the "latest" release link). R8 strips the code and
+        // resources the app never uses, e.g. the thousands of unused Material icons.
+        // It's signed with the same key as the old debug downloads, so it installs as an
+        // update over them and keeps every drive.
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("debug")
+            ndk { abiFilters += phoneAbis }
+        }
+        debug {
+            ndk { abiFilters += emulatorAbis }
+        }
+        // The release build, but debuggable and with emulator code, so CI can run the
+        // shrunk app on an emulator (screenshots) and catch anything R8 removed by mistake.
+        create("qa") {
+            initWith(getByName("release"))
+            isDebuggable = true
+            matchingFallbacks += "release"
+            ndk {
+                abiFilters.clear()
+                abiFilters += emulatorAbis
+            }
         }
     }
 
