@@ -13,6 +13,7 @@ object GaragePrefs {
     private const val KEY_LOW_FUEL_SENT_FOR = "low_fuel_sent_for"
     private const val KEY_BUDGET_ALERT_SENT = "budget_alert_sent"
     private const val KEY_LIVE_KEEP_ON = "live_keep_screen_on"
+    private const val KEY_PLACE_ADDRESSES = "place_addresses"
 
     private fun prefs(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
@@ -65,4 +66,9 @@ object GaragePrefs {
         (values[KEY_LIVE_KEEP_ON] as? Boolean)?.let { setKeepScreenOnWhileLive(context, it) }
         prefs(context).edit { remove(KEY_LOW_FUEL_SENT_FOR) }
     }
+
+    /** Look up a street address for each regular place (sends only the place's location). */
+    fun placeAddresses(context: Context) = prefs(context).getBoolean(KEY_PLACE_ADDRESSES, true)
+
+    fun setPlaceAddresses(context: Context, on: Boolean) = prefs(context).edit { putBoolean(KEY_PLACE_ADDRESSES, on) }
 }

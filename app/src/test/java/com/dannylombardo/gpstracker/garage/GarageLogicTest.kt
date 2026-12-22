@@ -120,6 +120,19 @@ class GarageLogicTest {
     }
 
     @Test
+    fun unnamedSpotsUseTheirAddress() {
+        val trips = (1..3L).map { trip(it, t0 + it * day + 12 * 3_600_000L, 3.0) }
+        val insights = trips.associate { it.id to DriveInsight(it.id, 1, 10.0, 10.0, 46.0, 7.0) }
+        val addresses = listOf(PlaceAddress(46.0003, 7.0, "Costco", "Main Street, Bern", "Main Street"))
+        val s = Places.summarise(trips, insights, emptyList(), zone, addresses)
+        val costco = s.places.single { it.latitude > 40 }
+        assertEquals("Costco", costco.name)
+        assertEquals("Main Street", costco.address!!.street)
+        // The other end has no address yet, so it keeps a numbered name.
+        assertTrue(s.places.single { it.latitude < 40 }.name.startsWith("Spot "))
+    }
+
+    @Test
     fun streaksCountDaysInARow() {
         val today = LocalDate.of(2026, 3, 10)
         val days = setOf(today, today.minusDays(1), today.minusDays(2), today.minusDays(5), today.minusDays(6), today.minusDays(7), today.minusDays(8))

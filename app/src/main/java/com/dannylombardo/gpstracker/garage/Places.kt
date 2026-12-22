@@ -26,6 +26,8 @@ object Places {
         /** Kilometres of driving that started or ended here. */
         val distanceMeters: Double,
         val lastVisit: Long,
+        /** Its address on the map, once it has been looked up. */
+        val address: PlaceAddress? = null,
     )
 
     data class Commute(
@@ -62,7 +64,13 @@ object Places {
         }
     }
 
-    fun summarise(trips: List<Trip>, insights: Map<Long, DriveInsight>, saved: List<SavedPlace>, zone: ZoneId): Summary {
+    fun summarise(
+        trips: List<Trip>,
+        insights: Map<Long, DriveInsight>,
+        saved: List<SavedPlace>,
+        zone: ZoneId,
+        addresses: List<PlaceAddress> = emptyList(),
+    ): Summary {
         val clusters = mutableListOf<Cluster>()
         fun clusterFor(lat: Double, lon: Double): Cluster {
             val near = clusters.minByOrNull { DriveAnalysis.metersBetween(it.lat, it.lon, lat, lon) }
@@ -115,6 +123,7 @@ object Places {
                 else -> PlaceKind.OTHER
             }
             val kind = match?.let { PlaceKind.entries.firstOrNull { k -> k.name == it.kind } } ?: guessed
+            val address = PlaceAddresses.nearest(addresses, c.lat, c.lon)
             Place(
                 latitude = c.lat,
                 longitude = c.lon,
@@ -122,18 +131,23 @@ object Places {
                 name = match?.name ?: when (kind) {
                     PlaceKind.HOME -> "Home"
                     PlaceKind.WORK -> "Work"
-                    PlaceKind.OTHER -> "Spot ${index + 1}"
+                    PlaceKind.OTHER -> address?.title ?: "Spot ${index + 1}"
                 },
                 kind = kind,
                 savedId = match?.id,
                 distanceMeters = c.distance,
                 lastVisit = c.last,
+                address = address,
             )
         }
         // A saved Home or Work wins over a guess, so only one of each is shown.
-        val fixed = places.map { p ->
+        val fixed = places.mapIndexed { index, p ->
             val savedKindTaken = places.any { it.savedId != null && it.kind == p.kind && it !== p }
-            if (p.savedId == null && p.kind != PlaceKind.OTHER && savedKindTaken) p.copy(kind = PlaceKind.OTHER) else p
+            if (p.savedId == null && p.kind != PlaceKind.OTHER && savedKindTaken) {
+                p.copy(kind = PlaceKind.OTHER, name = p.address?.title ?: "Spot ${index + 1}")
+            } else {
+                p
+            }
         }
         val homePlace = fixed.firstOrNull { it.kind == PlaceKind.HOME }
         val workPlace = fixed.firstOrNull { it.kind == PlaceKind.WORK }
