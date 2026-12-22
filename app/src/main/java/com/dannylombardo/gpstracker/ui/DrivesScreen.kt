@@ -10,7 +10,6 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -106,7 +105,6 @@ internal fun DrivesScreen(viewModel: MainViewModel, listState: LazyListState, pa
     val permissions by viewModel.permissions.collectAsStateWithLifecycle()
     val cars by viewModel.cars.collectAsStateWithLifecycle()
     val viewedCarId by viewModel.viewedCarId.collectAsStateWithLifecycle()
-    val activeCar by viewModel.activeCar.collectAsStateWithLifecycle()
     val weekByCar by viewModel.weekByCar.collectAsStateWithLifecycle()
     val trips by viewModel.trips.collectAsStateWithLifecycle()
     val everyone by viewModel.everyoneWeek.collectAsStateWithLifecycle()
@@ -143,9 +141,6 @@ internal fun DrivesScreen(viewModel: MainViewModel, listState: LazyListState, pa
             } else {
                 TrackingCard(
                     canAutoTrack = permissions.canAutoTrack,
-                    cars = cars,
-                    activeCar = activeCar,
-                    onPickCar = viewModel::setActiveCar,
                     onStartDrive = viewModel::startDrive,
                 )
             }
@@ -638,28 +633,23 @@ private fun LiveDriveCard(trip: Trip, cars: List<Car>, car: Car?, onPickCar: (Lo
     }
 }
 
-/** Starting a drive by hand (and which car it goes to). The auto-detect switch lives in Settings. */
+/**
+ * Starting a drive by hand. Just the button: the car new drives go to is picked on the Your cars page
+ * ("Use for new drives"), and the auto-detect switch lives in Settings.
+ */
 @Composable
 private fun TrackingCard(
     canAutoTrack: Boolean,
-    cars: List<Car>,
-    activeCar: Car?,
-    onPickCar: (Long) -> Unit,
     onStartDrive: () -> Unit,
 ) {
-    GlassCard(Modifier.animateContentSize()) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (cars.size > 1) {
-                ActiveCarPicker("Drives go to", cars, activeCar, onPick = onPickCar, modifier = Modifier.offset(x = (-8).dp))
-            }
-            TintedButton(
-                "Start a drive now",
-                onClick = onStartDrive,
-                icon = Icons.Rounded.PlayArrow,
-                enabled = canAutoTrack,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+    GlassCard {
+        TintedButton(
+            "Start a drive now",
+            onClick = onStartDrive,
+            icon = Icons.Rounded.PlayArrow,
+            enabled = canAutoTrack,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
