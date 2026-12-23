@@ -8,14 +8,14 @@ plugins {
 
 android {
     namespace = "com.dannylombardo.gpstracker"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.dannylombardo.gpstracker"
         minSdk = 29
-        targetSdk = 35
-        versionCode = 10
-        versionName = "0.10.0"
+        targetSdk = 36
+        versionCode = 11
+        versionName = "0.11.0"
     }
 
     signingConfigs {
@@ -26,6 +26,20 @@ android {
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
+        }
+        // The Google Play upload key. It's private, so it never goes in the repo: CI gets it from
+        // the PLAY_UPLOAD_KEYSTORE_BASE64 and PLAY_UPLOAD_KEYSTORE_PASSWORD secrets (see
+        // .github/workflows/android.yml) and passes the decoded file's path here. Play then re-signs
+        // the app with Google's own app signing key (Play App Signing).
+        create("play") {
+            val keystore = System.getenv("PLAY_UPLOAD_KEYSTORE")
+            val password = System.getenv("PLAY_UPLOAD_KEYSTORE_PASSWORD")
+            if (!keystore.isNullOrBlank() && !password.isNullOrBlank()) {
+                storeFile = file(keystore)
+                storePassword = password
+                keyAlias = System.getenv("PLAY_UPLOAD_KEY_ALIAS") ?: "upload"
+                keyPassword = password
+            }
         }
     }
 
@@ -48,6 +62,15 @@ android {
         }
         debug {
             ndk { abiFilters += emulatorAbis }
+        }
+        // The Google Play build: the same shrunk app as release, as an app bundle (bundlePlay)
+        // signed with the private upload key. Play builds can't install over the GitHub download
+        // (different key), so moving over means Settings > Export & backup, then restore.
+        create("play") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            val upload = signingConfigs.getByName("play")
+            signingConfig = if (upload.storeFile != null) upload else null
         }
         // The release build, but debuggable and with emulator code, so CI can run the
         // shrunk app on an emulator (screenshots) and catch anything R8 removed by mistake.

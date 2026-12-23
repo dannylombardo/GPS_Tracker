@@ -11,6 +11,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      # Whether the Play upload key secrets are set up yet (see the "Play app bundle" step).
+      HAS_PLAY_KEY: ${{ secrets.PLAY_UPLOAD_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -53,3 +56,24 @@ jobs:
             --notes "Built from ${GITHUB_SHA::7}. On an Android phone, tap gps-tracker.apk below to download it, then open it to install." \
             --target "$GITHUB_SHA" \
             --latest
+
+      # The Google Play app bundle, signed with the private upload key. Runs only once the
+      # PLAY_UPLOAD_KEYSTORE_BASE64 and PLAY_UPLOAD_KEYSTORE_PASSWORD repository secrets exist
+      # (Settings > Secrets and variables > Actions). Upload driven-play.aab in Play Console.
+      - name: Play app bundle
+        if: github.event_name != 'pull_request' && env.HAS_PLAY_KEY == 'true'
+        env:
+          PLAY_UPLOAD_KEYSTORE_BASE64: ${{ secrets.PLAY_UPLOAD_KEYSTORE_BASE64 }}
+          PLAY_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEYSTORE_PASSWORD }}
+        run: |
+          echo "$PLAY_UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+          PLAY_UPLOAD_KEYSTORE="$RUNNER_TEMP/upload.jks" ./gradlew --no-daemon bundlePlay
+          cp app/build/outputs/bundle/play/app-play.aab driven-play.aab
+          rm "$RUNNER_TEMP/upload.jks"
+
+      - name: Upload Play app bundle
+        if: github.event_name != 'pull_request' && hashFiles('driven-play.aab') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: driven-play-bundle
+          path: driven-play.aab

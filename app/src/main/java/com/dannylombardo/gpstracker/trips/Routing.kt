@@ -19,12 +19,15 @@ data class PlannedRoute(
 )
 
 /**
- * Works out the driving distance between two places with the public OSRM demo server,
- * which routes over OpenStreetMap roads and needs no account or key.
+ * Works out the driving distance between two places with FOSSGIS's public OSRM server
+ * (routing.openstreetmap.de, the one openstreetmap.org's own directions use), which routes over
+ * OpenStreetMap roads and needs no account or key. Its rules: a real User-Agent, at most one
+ * request a second (we send one per trip you plan), and credit to OpenStreetMap where the route
+ * is shown. The OSRM project's own demo server isn't meant for apps.
  */
 object Routing {
     private const val TAG = "Routing"
-    private const val ENDPOINT = "https://router.project-osrm.org/route/v1/driving/"
+    private const val ENDPOINT = "https://routing.openstreetmap.de/routed-car/route/v1/driving/"
 
     /** The quickest road route from [from] to [to]; null if there's none or the lookup failed. */
     suspend fun route(from: Place, to: Place): PlannedRoute? = withContext(Dispatchers.IO) {

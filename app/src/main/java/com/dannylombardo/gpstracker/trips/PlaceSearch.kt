@@ -77,5 +77,6 @@ object PlaceSearch {
 }
 
 internal object Http {
-    const val USER_AGENT = "GPS-Tracker-Android/1.0 (personal drive log)"
+    /** Every lookup service asks apps to name themselves and give a way to reach the maker. */
+    const val USER_AGENT = "Driven-Android (+https://github.com/dannylombardo/GPS_Tracker)"
 }
