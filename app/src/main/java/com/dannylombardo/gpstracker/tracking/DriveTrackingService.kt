@@ -459,7 +459,7 @@ class DriveTrackingService : LifecycleService() {
 
     /**
      * Asks OpenStreetMap whether any stop on the drive was at a gas station, and if so
-     * offers to log the fill-up. One small request per drive, made while we're still
+     * offers to log the fill-up. A few small requests per drive (one per stop), made while we're still
      * in the foreground; a failed or slow lookup just means no prompt.
      */
     private suspend fun checkForGasStation(tripId: Long?, route: List<Fix>) {

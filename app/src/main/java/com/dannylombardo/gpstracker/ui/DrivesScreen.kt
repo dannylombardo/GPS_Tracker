@@ -54,8 +54,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -645,6 +647,16 @@ private fun SetupCard(permissions: PermissionState, onChanged: () -> Unit) {
     val requestOne = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         onChanged()
     }
+    var showDisclosure by remember { mutableStateOf(false) }
+    if (showDisclosure) {
+        BackgroundLocationDisclosure(
+            onContinue = {
+                showDisclosure = false
+                requestOne.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+            },
+            onDismiss = { showDisclosure = false },
+        )
+    }
     val step = when {
         !permissions.location -> 1
         !permissions.activityRecognition -> 2
@@ -685,7 +697,7 @@ private fun SetupCard(permissions: PermissionState, onChanged: () -> Unit) {
                     requestMany.launch(wanted.toTypedArray())
                 }
                 else -> "Step 3 of 3: choose \"Allow all the time\" for location, so a drive can start while the app is closed." to {
-                    requestOne.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                    showDisclosure = true
                 }
             }
             Text(explanation, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -16,26 +16,33 @@ class GasStationsTest {
         GasStation(name, 45.0 + northMeters / metersPerDegreeLat, -75.0)
 
     @Test
-    fun queryAsksAroundEveryStop() {
-        val query = GasStations.query(listOf(stopAt(0.0), stopAt(1_000.0)))
-        assertTrue(query.startsWith("[out:csv(::lat,::lon,name,brand;false)]"))
-        assertEquals(2, Regex("amenity\"=\"fuel\"\\]\\(around:80,").findAll(query).count())
-        assertTrue(query.contains("45.000000,-75.000000"))
-        assertTrue(query.endsWith("out center;"))
+    fun urlAsksPhotonForFuelStationsAroundTheStop() {
+        val url = GasStations.url(stopAt(0.0))
+        assertTrue(url.startsWith("https://photon.komoot.io/reverse?"))
+        assertTrue(url.contains("lat=45.000000&lon=-75.000000"))
+        assertTrue(url.contains("osm_tag=amenity:fuel"))
+        assertTrue(url.contains("radius=0.15"))
     }
 
     @Test
-    fun parsesOverpassCsv() {
-        val csv = "43.6510000\t-79.3800000\tShell Queen St\tShell\n" +
-            "43.6520000\t-79.3810000\t\tPetro-Canada\n" +
-            "43.6530000\t-79.3820000\t\t\n" +
-            "not a row\n"
-        val stations = GasStations.parseCsv(csv)
-        assertEquals(3, stations.size)
+    fun parsesPhotonGeoJson() {
+        val json = """
+            {"type":"FeatureCollection","features":[
+              {"type":"Feature","geometry":{"type":"Point","coordinates":[-79.38,43.651]},
+               "properties":{"osm_key":"amenity","osm_value":"fuel","name":"Shell Queen St"}},
+              {"type":"Feature","geometry":{"type":"Point","coordinates":[-79.381,43.652]},
+               "properties":{"osm_key":"amenity","osm_value":"fuel"}},
+              {"type":"Feature","geometry":{"type":"Point","coordinates":[-79.382,43.653]},
+               "properties":{"osm_key":"shop","osm_value":"convenience","name":"Not a station"}},
+              {"type":"Feature","geometry":{"type":"Point","coordinates":[]},"properties":{}}
+            ]}
+        """.trimIndent()
+        val stations = GasStations.parse(json)
+        assertEquals(2, stations.size)
         assertEquals("Shell Queen St", stations[0].name)
-        assertEquals("Petro-Canada", stations[1].name)
-        assertNull(stations[2].name)
+        assertNull(stations[1].name)
         assertEquals(43.651, stations[0].latitude, 1e-9)
+        assertEquals(-79.38, stations[0].longitude, 1e-9)
     }
 
     @Test

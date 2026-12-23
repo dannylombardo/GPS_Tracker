@@ -500,7 +500,7 @@ private fun RouteCard(lookup: Lookup, from: Place?, to: Place?, roundTrip: Boole
                 when (lookup) {
                     Lookup.Working -> {
                         Text("Finding the route…", style = MaterialTheme.typography.titleMedium, color = onHero)
-                        Text("By road, over OpenStreetMap", style = MaterialTheme.typography.bodySmall, color = onHero.copy(alpha = 0.7f))
+                        Text("By road · route © OpenStreetMap contributors, FOSSGIS", style = MaterialTheme.typography.bodySmall, color = onHero.copy(alpha = 0.7f))
                     }
                     is Lookup.Found -> {
                         val meters = ManualTrips.routeDistance(lookup.route, roundTrip)
