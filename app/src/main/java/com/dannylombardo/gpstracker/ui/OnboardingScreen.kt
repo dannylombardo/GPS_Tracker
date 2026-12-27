@@ -50,7 +50,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -218,7 +217,6 @@ private fun Feature(icon: ImageVector, color: Color, title: String, body: String
 private fun PermissionsStep(permissions: PermissionState, onChanged: () -> Unit) {
     val requestMany = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { onChanged() }
     val requestOne = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onChanged() }
-    var showDisclosure by remember { mutableStateOf(false) }
     StepHeader(
         Icons.Rounded.LocationOn,
         "Let it track drives",
@@ -256,16 +254,7 @@ private fun PermissionsStep(permissions: PermissionState, onChanged: () -> Unit)
             else "Allow Location first.",
             granted = permissions.backgroundLocation,
             enabled = permissions.location,
-            onAllow = { showDisclosure = true },
-        )
-    }
-    if (showDisclosure) {
-        BackgroundLocationDisclosure(
-            onContinue = {
-                showDisclosure = false
-                requestOne.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
-            },
-            onDismiss = { showDisclosure = false },
+            onAllow = { requestOne.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION) },
         )
     }
 }
