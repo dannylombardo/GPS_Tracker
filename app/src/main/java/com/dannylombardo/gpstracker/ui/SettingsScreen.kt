@@ -36,7 +36,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dannylombardo.gpstracker.data.DriveBin
@@ -245,14 +244,11 @@ internal fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
             }
 
             GroupedSection(header = "About") {
-                val uriHandler = LocalUriHandler.current
                 GroupedRow(
-                    "Privacy policy",
+                    "Privacy",
                     icon = Icons.Rounded.Lock,
                     iconColor = MaterialTheme.apple.green,
-                    subtitle = "Your drives stay on this phone, with no account. Map lookups send only the spot being looked up.",
-                    showChevron = true,
-                    onClick = { uriHandler.openUri(PRIVACY_POLICY_URL) },
+                    subtitle = "Everything stays on this phone. No account, no server.",
                 )
                 RowDivider()
                 GroupedRow(
@@ -265,6 +261,3 @@ internal fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
         }
     }
 }
-
-/** The public privacy policy (PRIVACY.md in the repo), also linked from the Play listing. */
-internal const val PRIVACY_POLICY_URL = "https://github.com/dannylombardo/GPS_Tracker/blob/main/PRIVACY.md"

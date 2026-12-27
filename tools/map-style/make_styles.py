@@ -8,6 +8,9 @@ palette, light and dark, drops the clutter that fights with a drawn route (shop 
 restaurant icons, one-way arrows, 3D buildings, the shaded-relief raster), and writes
 app/src/main/assets/map/light.json and dark.json. Tiles, fonts and icons still come from
 tiles.openfreemap.org, which needs no account or key.
+
+It also writes satellite.json: Esri World Imagery photos (no key) with OpenFreeMap's
+street names, highway numbers and place names drawn on top in white, like a hybrid map.
 """
 import copy
 import json
@@ -228,6 +231,33 @@ def build(base, c, name):
     return text
 
 
+SATELLITE_TILES = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+SATELLITE = dict(DARK, place="#FFFFFF", label="#F1F3F4", road_label="#FFFFFF", water_label="#C6DCF5", halo="rgba(0,0,0,0.75)")
+# Only names go on top of the photos; drawn roads and areas would hide what the photo shows.
+SATELLITE_KEEP = re.compile(r"^(highway-name-.*|highway-shield-.*|road_shield_us|label_.*|water_name_.*|waterway_line_label)$")
+
+
+def build_satellite(base):
+    style = json.loads(build(base, SATELLITE, "Drive map satellite"))
+    style["sources"]["satellite"] = {
+        "type": "raster",
+        "tiles": [SATELLITE_TILES],
+        "tileSize": 256,
+        "maxzoom": 19,
+        "attribution": "Esri, Maxar, Earthstar Geographics",
+    }
+    labels = [l for l in style["layers"] if SATELLITE_KEEP.match(l["id"])]
+    for layer in labels:
+        paint = layer.get("paint", {})
+        if "text-halo-color" in paint:
+            paint["text-halo-width"] = 1.5
+    style["layers"] = [
+        {"id": "background", "type": "background", "paint": {"background-color": "#1B1F1A"}},
+        {"id": "satellite", "type": "raster", "source": "satellite", "paint": {"raster-fade-duration": 150}},
+    ] + labels
+    return json.dumps(style, separators=(",", ":"))
+
+
 if __name__ == "__main__":
     with open(os.path.join(HERE, "liberty.json")) as f:
         base = json.load(f)
@@ -236,3 +266,6 @@ if __name__ == "__main__":
         with open(os.path.join(OUT, file), "w") as f:
             f.write(build(base, palette, name))
         print("wrote", file)
+    with open(os.path.join(OUT, "satellite.json"), "w") as f:
+        f.write(build_satellite(base))
+    print("wrote satellite.json")
