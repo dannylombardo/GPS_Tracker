@@ -104,4 +104,13 @@ class GasPricesTest {
         assertArrayEquals(text, GasPrices.readMaybeGzipped(ByteArrayInputStream(zipped)))
         assertArrayEquals(text, GasPrices.readMaybeGzipped(ByteArrayInputStream(text)))
     }
+
+    @Test
+    fun tiersSplitCheapestAndDearestQuarters() {
+        val t = GasPrices.tiers(listOf(150.0, 155.0, 160.0, 165.0, 170.0))!!
+        assertEquals(PriceTier.Cheap, t.tierOf(150.0))
+        assertEquals(PriceTier.Middle, t.tierOf(160.0))
+        assertEquals(PriceTier.Dear, t.tierOf(170.0))
+        assertNull(GasPrices.tiers(emptyList()))
+    }
 }

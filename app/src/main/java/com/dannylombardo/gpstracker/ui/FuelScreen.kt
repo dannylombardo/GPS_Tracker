@@ -93,7 +93,8 @@ internal fun FuelScreen(viewModel: MainViewModel, listState: LazyListState, padd
         item(key = "gas-prices") {
             GasPricesCard(
                 state = gasPrices,
-                onSeeAll = viewModel::openGasPrices,
+                onSeeAll = { viewModel.openGasPrices() },
+                onMap = { viewModel.openGasPrices(onMap = true) },
                 onRetry = { viewModel.refreshGasPrices(force = true) },
             )
         }
