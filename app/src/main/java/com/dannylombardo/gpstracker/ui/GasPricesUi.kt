@@ -26,6 +26,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.LocationOff
+import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.SatelliteAlt
+import androidx.compose.material.icons.automirrored.rounded.List
+import androidx.compose.material.icons.rounded.Directions
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
@@ -55,6 +60,7 @@ import com.dannylombardo.gpstracker.prices.GasPrices
 import com.dannylombardo.gpstracker.prices.GasPricesState
 import com.dannylombardo.gpstracker.prices.NearStation
 import com.dannylombardo.gpstracker.prices.StationPrice
+import com.dannylombardo.gpstracker.ui.theme.LocalDarkTheme
 import com.dannylombardo.gpstracker.ui.theme.apple
 import com.dannylombardo.gpstracker.ui.theme.tabular
 import java.util.Locale
@@ -91,7 +97,7 @@ private fun openInMaps(context: Context, station: StationPrice) {
 
 /** The Fuel tab's card: the cheapest regular and premium near you, and the nearest few stations. */
 @Composable
-internal fun GasPricesCard(state: GasPricesState, onSeeAll: () -> Unit, onRetry: () -> Unit) {
+internal fun GasPricesCard(state: GasPricesState, onSeeAll: () -> Unit, onMap: () -> Unit, onRetry: () -> Unit) {
     val context = LocalContext.current
     val board = state.board
     val here = state.here
@@ -182,15 +188,16 @@ internal fun GasPricesCard(state: GasPricesState, onSeeAll: () -> Unit, onRetry:
 
         if (board != null) {
             Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    SOURCE_NOTE,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                TintedButton("All stations", onClick = onSeeAll, icon = Icons.Rounded.Search)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TintedButton("Map", onClick = onMap, icon = Icons.Rounded.Map, modifier = Modifier.weight(1f))
+                TintedButton("All stations", onClick = onSeeAll, icon = Icons.Rounded.Search, modifier = Modifier.weight(1f))
             }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                SOURCE_NOTE,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -314,11 +321,18 @@ internal fun GasPricesScreen(viewModel: MainViewModel, onBack: () -> Unit) {
     val cheapestRegular = shown.mapNotNull { it.station.regular }.minOrNull()
     val cheapestPremium = shown.mapNotNull { it.station.premium }.minOrNull()
 
+    val onMap by viewModel.gasPricesOnMap.collectAsStateWithLifecycle()
+
     PageScaffold(
         title = "Gas prices",
-        scrolled = scrolled,
+        scrolled = scrolled || onMap,
         onBack = onBack,
         actions = {
+            GlassIconButton(
+                if (onMap) Icons.AutoMirrored.Rounded.List else Icons.Rounded.Map,
+                contentDescription = if (onMap) "Show list" else "Show map",
+                onClick = { viewModel.showGasPricesOnMap(!onMap) },
+            )
             GlassIconButton(
                 Icons.Rounded.Refresh,
                 contentDescription = "Refresh prices",
@@ -327,6 +341,10 @@ internal fun GasPricesScreen(viewModel: MainViewModel, onBack: () -> Unit) {
             )
         },
     ) { padding ->
+        if (onMap) {
+            GasPricesMapView(state, padding)
+            return@PageScaffold
+        }
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -397,5 +415,144 @@ internal fun GasPricesScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** The map: every station with its price, a regular/premium switch, a legend, and the picked station's card. */
+@Composable
+private fun GasPricesMapView(state: GasPricesState, padding: PaddingValues) {
+    val context = LocalContext.current
+    val satellite = MapTypePrefs.satellite()
+    val dark = LocalDarkTheme.current
+    var fuelIndex by rememberSaveable { mutableIntStateOf(0) }
+    val fuel = if (fuelIndex == 0) Fuel.Regular else Fuel.Premium
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    val stations = state.board?.stations.orEmpty()
+    val selected = remember(stations, selectedId) { stations.firstOrNull { it.id == selectedId } }
+    val here = state.here
+
+    Box(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
+        GasPriceMap(
+            stations = stations,
+            fuel = fuel,
+            here = here,
+            dark = dark,
+            satellite = satellite,
+            selectedId = selectedId,
+            onSelect = { selectedId = it },
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        Column(
+            Modifier.fillMaxWidth().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .padding(4.dp),
+                ) {
+                    SegmentedControl(listOf("Regular", "Premium"), selected = fuelIndex, onSelect = { fuelIndex = it })
+                }
+                Spacer(Modifier.width(8.dp))
+                GlassIconButton(
+                    if (satellite) Icons.Rounded.Map else Icons.Rounded.SatelliteAlt,
+                    contentDescription = if (satellite) "Show map" else "Show satellite",
+                    onClick = { MapTypePrefs.setSatellite(context, !satellite) },
+                )
+            }
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LegendDot(Color(0xFF1E8E3E), "Cheap")
+                LegendDot(Color(0xFFE37400), "Average")
+                LegendDot(Color(0xFFD93025), "Pricey")
+                if (state.loading) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+            }
+        }
+
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 12.dp, bottom = padding.calculateBottomPadding() + 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (selected != null) {
+                val distance = here?.let {
+                    com.dannylombardo.gpstracker.garage.DriveAnalysis.metersBetween(it.latitude, it.longitude, selected.latitude, selected.longitude)
+                }
+                GlassCard(shape = MaterialTheme.shapes.large) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Column(Modifier.weight(1f)) {
+                            Text(selected.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                listOfNotNull(distance?.let(::formatDistance), selected.address.ifBlank { null }).joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        IconButton(onClick = { selectedId = null }) { Icon(Icons.Rounded.Close, contentDescription = "Close") }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        BigPrice("Regular", selected.regular, Modifier.weight(1f))
+                        BigPrice("Premium", selected.premium, Modifier.weight(1f))
+                        PrimaryButton("Directions", onClick = { openInMaps(context, selected) }, icon = Icons.Rounded.Directions)
+                    }
+                }
+            } else if (stations.isNotEmpty()) {
+                Text(
+                    "Tap a station for its prices and directions",
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+            Text(
+                (if (satellite) SATELLITE_ATTRIBUTION else MAP_ATTRIBUTION) + " · Prices: Régie de l'énergie",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .align(Alignment.End)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.8f))
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LegendDot(color: Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(10.dp).clip(RoundedCornerShape(5.dp)).background(color))
+        Spacer(Modifier.width(4.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable
+private fun BigPrice(label: String, cents: Double?, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            cents?.let(::formatCents) ?: "—",
+            style = MaterialTheme.typography.titleLarge.tabular(),
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }

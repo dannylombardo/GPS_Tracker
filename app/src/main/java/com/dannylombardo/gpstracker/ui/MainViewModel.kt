@@ -550,8 +550,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _gasPricesOpen = MutableStateFlow(false)
     val gasPricesOpen: StateFlow<Boolean> = _gasPricesOpen.asStateFlow()
 
-    fun openGasPrices() {
+    /** Whether the gas prices page opens on its map rather than its list. */
+    private val _gasPricesOnMap = MutableStateFlow(false)
+    val gasPricesOnMap: StateFlow<Boolean> = _gasPricesOnMap.asStateFlow()
+
+    fun openGasPrices(onMap: Boolean = false) {
+        _gasPricesOnMap.value = onMap
         _gasPricesOpen.value = true
+    }
+
+    fun showGasPricesOnMap(onMap: Boolean) {
+        _gasPricesOnMap.value = onMap
     }
 
     fun closeGasPrices() {

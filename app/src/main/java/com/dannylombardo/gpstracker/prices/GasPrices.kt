@@ -45,6 +45,18 @@ data class PriceBoard(
     val generatedAt: Instant?,
 )
 
+/** How a price compares with the stations around: cheapest quarter, middle half, dearest quarter. */
+enum class PriceTier { Cheap, Middle, Dear }
+
+/** The prices that split the cheapest quarter and the dearest quarter off. */
+data class PriceTiers(val cheapUpTo: Double, val dearFrom: Double) {
+    fun tierOf(cents: Double): PriceTier = when {
+        cents <= cheapUpTo -> PriceTier.Cheap
+        cents >= dearFrom && dearFrom > cheapUpTo -> PriceTier.Dear
+        else -> PriceTier.Middle
+    }
+}
+
 /** A station with how far it is from you, when we know where you are. */
 data class NearStation(val station: StationPrice, val distanceM: Double?)
 
@@ -182,6 +194,14 @@ object GasPrices {
     fun cheapest(stations: List<NearStation>, fuel: Fuel): NearStation? =
         stations.filter { it.station.price(fuel) != null }
             .minWithOrNull(compareBy<NearStation> { it.station.price(fuel) }.thenBy { it.distanceM ?: Double.MAX_VALUE })
+
+    /** The quarter marks of a set of prices, or null with none. */
+    fun tiers(prices: List<Double>): PriceTiers? {
+        if (prices.isEmpty()) return null
+        val sorted = prices.sorted()
+        fun at(q: Double) = sorted[((sorted.size - 1) * q).toInt()]
+        return PriceTiers(at(0.25), at(0.75))
+    }
 
     /** Matches a search against the station's name, brand, address, region and postal code. */
     fun matches(station: StationPrice, query: String): Boolean {
