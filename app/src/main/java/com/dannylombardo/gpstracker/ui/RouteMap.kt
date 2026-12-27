@@ -8,6 +8,8 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -19,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -61,6 +64,9 @@ internal fun SpeedBand.color(): Color = when (this) {
 /** Who to credit under the map: OpenFreeMap serves the tiles, made from OpenStreetMap data. */
 internal const val MAP_ATTRIBUTION = "© OpenFreeMap © OpenMapTiles © OpenStreetMap"
 
+/** Satellite photos come from Esri World Imagery; the names on top are still OpenStreetMap's. */
+internal const val SATELLITE_ATTRIBUTION = "Esri, Maxar, Earthstar Geographics © OpenStreetMap"
+
 /**
  * The drive's route on a vector map (MapLibre with OpenFreeMap tiles, no account or key),
  * styled in a soft Google-Maps-like palette with a light and a dark version. Being vector,
@@ -69,7 +75,8 @@ internal const val MAP_ATTRIBUTION = "© OpenFreeMap © OpenMapTiles © OpenStre
  * With [stretches] the line is drawn in their colours (speed), otherwise in [routeColor].
  * The line has a casing and a soft shadow, the start and end get dots, and [marker] shows
  * a dot with a speed bubble. It pans and zooms; to keep a small preview still, cover it
- * with something that takes the touches.
+ * with something that takes the touches. [satellite] swaps the drawn map for satellite
+ * photos (Esri World Imagery, no key) with street and place names on top.
  */
 @Composable
 internal fun RouteMap(
@@ -80,6 +87,7 @@ internal fun RouteMap(
     stretches: List<ColoredStretch>? = null,
     marker: MapMarker? = null,
     fullScreen: Boolean = false,
+    satellite: Boolean = false,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -109,6 +117,7 @@ internal fun RouteMap(
                     stretches = stretches ?: listOf(ColoredStretch(routeColor, points)),
                     marker = marker,
                     dark = dark,
+                    satellite = satellite,
                     topInset = topInset,
                     bottomInset = bottomInset,
                 ),
@@ -122,6 +131,7 @@ private data class RouteMapState(
     val stretches: List<ColoredStretch>,
     val marker: MapMarker?,
     val dark: Boolean,
+    val satellite: Boolean = false,
     val topInset: Int = 0,
     val bottomInset: Int = 0,
 )
@@ -137,7 +147,7 @@ private class RouteMapHolder(context: Context, startDark: Boolean) {
 
     private var map: MapLibreMap? = null
     private var style: Style? = null
-    private var styleDark: Boolean? = null
+    private var styleFile: String? = null
     private var state: RouteMapState? = null
     private var drawnRoute: Pair<List<LatLon>, List<ColoredStretch>>? = null
     private var drawnMarker: MapMarker? = null
@@ -198,19 +208,25 @@ private class RouteMapHolder(context: Context, startDark: Boolean) {
     fun show(next: RouteMapState) {
         state = next
         val map = map ?: return
-        if (styleDark != next.dark) {
-            styleDark = next.dark
+        val file = when {
+            next.satellite -> "satellite"
+            next.dark -> "dark"
+            else -> "light"
+        }
+        // Photos are dark and busy, so the route and shields use their dark-map look on them.
+        val darkLook = next.dark || next.satellite
+        if (styleFile != file) {
+            styleFile = file
             style = null
             drawnRoute = null
             drawnMarker = null
-            val file = if (next.dark) "dark" else "light"
-            val (shield, stretchX, stretchY, content) = shieldImage(next.dark)
+            val (shield, stretchX, stretchY, content) = shieldImage(darkLook)
             val builder = Style.Builder()
                 .fromUri("asset://map/$file.json")
                 .withImage(IMG_SHIELD, shield, stretchX, stretchY, content)
             map.setStyle(builder) { loaded ->
-                if (styleDark != next.dark) return@setStyle
-                addRouteLayers(loaded, next.dark)
+                if (styleFile != file) return@setStyle
+                addRouteLayers(loaded, darkLook)
                 style = loaded
                 state?.let(::show)
             }
@@ -229,7 +245,7 @@ private class RouteMapHolder(context: Context, startDark: Boolean) {
         }
         if (drawnMarker != next.marker) {
             drawnMarker = next.marker
-            showMarker(map, style, next.marker, next.dark)
+            showMarker(map, style, next.marker, darkLook)
         }
     }
 
@@ -480,3 +496,26 @@ private fun endFeatures(points: List<LatLon>): String {
 
 private fun pointJson(p: LatLon) =
     """{"type":"Feature","properties":{},"geometry":{"type":"Point","coordinates":${coord(p)}}}"""
+
+/**
+ * Whether drive maps show satellite photos instead of the drawn map. Remembered between
+ * drives and app launches, and shared by the small and the full screen map so flipping one
+ * flips both.
+ */
+internal object MapTypePrefs {
+    private const val FILE = "map"
+    private const val KEY_SATELLITE = "satellite"
+    private var current: MutableState<Boolean>? = null
+
+    private fun state(context: Context): MutableState<Boolean> = current ?: mutableStateOf(
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(KEY_SATELLITE, false),
+    ).also { current = it }
+
+    @Composable
+    fun satellite(): Boolean = state(LocalContext.current.applicationContext).value
+
+    fun setSatellite(context: Context, on: Boolean) {
+        state(context.applicationContext).value = on
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit { putBoolean(KEY_SATELLITE, on) }
+    }
+}
