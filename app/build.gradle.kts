@@ -14,7 +14,7 @@ android {
         applicationId = "com.dannylombardo.gpstracker"
         minSdk = 29
         targetSdk = 36
-        versionCode = 11
+        versionCode = 13
         versionName = "0.11.0"
     }
 

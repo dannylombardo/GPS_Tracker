@@ -60,6 +60,7 @@ internal fun FuelScreen(viewModel: MainViewModel, listState: LazyListState, padd
     val economyByCar by viewModel.economyByCar.collectAsStateWithLifecycle()
     val fuelUpStats by viewModel.fuelUpStats.collectAsStateWithLifecycle()
     val fuelUps by viewModel.fuelUps.collectAsStateWithLifecycle()
+    val gasPrices by viewModel.gasPrices.collectAsStateWithLifecycle()
     val cars by viewModel.cars.collectAsStateWithLifecycle()
     val viewedCarId by viewModel.viewedCarId.collectAsStateWithLifecycle()
     // With one car, "all cars" is that car.
@@ -88,6 +89,13 @@ internal fun FuelScreen(viewModel: MainViewModel, listState: LazyListState, padd
             } else {
                 AllCarsEconomyCard(cars, economyByCar, fuelUps)
             }
+        }
+        item(key = "gas-prices") {
+            GasPricesCard(
+                state = gasPrices,
+                onSeeAll = viewModel::openGasPrices,
+                onRetry = { viewModel.refreshGasPrices(force = true) },
+            )
         }
         val shownEconomy = shownCarId?.let { economyByCar[it] }
         if (shownEconomy != null && shownEconomy.fuelUps.isNotEmpty()) {

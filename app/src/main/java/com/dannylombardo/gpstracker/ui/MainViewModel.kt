@@ -35,6 +35,8 @@ import com.dannylombardo.gpstracker.trips.PlaceSearch
 import com.dannylombardo.gpstracker.trips.PlannedRoute
 import com.dannylombardo.gpstracker.trips.Polyline
 import com.dannylombardo.gpstracker.trips.Routing
+import com.dannylombardo.gpstracker.prices.GasPriceRepository
+import com.dannylombardo.gpstracker.prices.GasPricesState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -535,6 +537,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openFuelHistory() {
         _fuelHistoryOpen.value = true
+    }
+
+    /** Live pump prices from the Régie de l'énergie, refreshed each time the app comes to the front. */
+    private val gasPriceRepository = GasPriceRepository.get(application)
+    val gasPrices: StateFlow<GasPricesState> = gasPriceRepository.state
+
+    fun refreshGasPrices(force: Boolean = false) {
+        viewModelScope.launch { gasPriceRepository.refresh(force) }
+    }
+
+    private val _gasPricesOpen = MutableStateFlow(false)
+    val gasPricesOpen: StateFlow<Boolean> = _gasPricesOpen.asStateFlow()
+
+    fun openGasPrices() {
+        _gasPricesOpen.value = true
+    }
+
+    fun closeGasPrices() {
+        _gasPricesOpen.value = false
     }
 
     fun closeFuelHistory() {
