@@ -113,4 +113,14 @@ class GasPricesTest {
         assertEquals(PriceTier.Dear, t.tierOf(170.0))
         assertNull(GasPrices.tiers(emptyList()))
     }
+
+    @Test
+    fun cheapestInViewOnlyLooksInsideTheBox() {
+        val board = GasPrices.parse(feed)
+        // A box around Montreal: Costco is cheapest there, Quebec City is cheaper but outside.
+        val mtl = GasPrices.cheapestIn(board.stations, Fuel.Regular, 45.4, -73.7, 45.6, -73.5)
+        assertEquals("Costco", mtl!!.title)
+        assertEquals("Station Centre", GasPrices.cheapestIn(board.stations, Fuel.Premium, 45.4, -73.7, 45.6, -73.5)!!.title)
+        assertNull(GasPrices.cheapestIn(board.stations, Fuel.Regular, 50.0, -70.0, 51.0, -69.0))
+    }
 }

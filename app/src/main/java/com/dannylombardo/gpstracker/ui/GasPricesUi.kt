@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.LocationOff
 import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.SatelliteAlt
 import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.rounded.Directions
@@ -34,12 +35,14 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +66,7 @@ import com.dannylombardo.gpstracker.prices.StationPrice
 import com.dannylombardo.gpstracker.ui.theme.LocalDarkTheme
 import com.dannylombardo.gpstracker.ui.theme.apple
 import com.dannylombardo.gpstracker.ui.theme.tabular
+import kotlinx.coroutines.delay
 import java.util.Locale
 
 private const val SOURCE_NOTE = "Live prices from the Régie de l'énergie du Québec"
@@ -427,6 +431,14 @@ private fun GasPricesMapView(state: GasPricesState, padding: PaddingValues) {
     var fuelIndex by rememberSaveable { mutableIntStateOf(0) }
     val fuel = if (fuelIndex == 0) Fuel.Regular else Fuel.Premium
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var cheapestRequest by remember { mutableIntStateOf(0) }
+    var noneInView by remember { mutableStateOf(false) }
+    LaunchedEffect(noneInView) {
+        if (noneInView) {
+            delay(2500)
+            noneInView = false
+        }
+    }
     val stations = state.board?.stations.orEmpty()
     val selected = remember(stations, selectedId) { stations.firstOrNull { it.id == selectedId } }
     val here = state.here
@@ -441,6 +453,8 @@ private fun GasPricesMapView(state: GasPricesState, padding: PaddingValues) {
             selectedId = selectedId,
             onSelect = { selectedId = it },
             modifier = Modifier.fillMaxSize(),
+            cheapestRequest = cheapestRequest,
+            onNoneInView = { noneInView = true },
         )
 
         Column(
@@ -486,6 +500,17 @@ private fun GasPricesMapView(state: GasPricesState, padding: PaddingValues) {
                 .padding(start = 12.dp, end = 12.dp, bottom = padding.calculateBottomPadding() + 12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            if (stations.isNotEmpty()) {
+                val fuelName = if (fuel == Fuel.Regular) "regular" else "premium"
+                ExtendedFloatingActionButton(
+                    onClick = { cheapestRequest++ },
+                    icon = { Icon(Icons.Rounded.Savings, contentDescription = null) },
+                    text = { Text(if (noneInView) "No $fuelName prices on screen" else "Cheapest $fuelName in view") },
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                )
+            }
             if (selected != null) {
                 val distance = here?.let {
                     com.dannylombardo.gpstracker.garage.DriveAnalysis.metersBetween(it.latitude, it.longitude, selected.latitude, selected.longitude)

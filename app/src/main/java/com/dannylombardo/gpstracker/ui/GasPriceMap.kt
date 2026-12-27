@@ -56,11 +56,14 @@ internal fun GasPriceMap(
     selectedId: String?,
     onSelect: (String?) -> Unit,
     modifier: Modifier = Modifier,
+    cheapestRequest: Int = 0,
+    onNoneInView: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val currentOnSelect by rememberUpdatedState(onSelect)
-    val holder = remember { GasMapHolder(context, dark) { currentOnSelect(it) } }
+    val currentOnNone by rememberUpdatedState(onNoneInView)
+    val holder = remember { GasMapHolder(context, dark, { currentOnSelect(it) }, { currentOnNone() }) }
 
     DisposableEffect(lifecycle, holder) {
         val observer = LifecycleEventObserver { _, event -> holder.moveTo(event.targetState) }
@@ -74,7 +77,7 @@ internal fun GasPriceMap(
     AndroidView(
         factory = { holder.view },
         modifier = modifier,
-        update = { holder.show(GasMapState(stations, fuel, here, dark, satellite, selectedId)) },
+        update = { holder.show(GasMapState(stations, fuel, here, dark, satellite, selectedId, cheapestRequest)) },
     )
 }
 
@@ -85,9 +88,16 @@ private data class GasMapState(
     val dark: Boolean,
     val satellite: Boolean,
     val selectedId: String?,
+    /** Goes up by one each time the "cheapest in view" button is tapped. */
+    val cheapestRequest: Int = 0,
 )
 
-private class GasMapHolder(context: Context, startDark: Boolean, private val onSelect: (String?) -> Unit) {
+private class GasMapHolder(
+    context: Context,
+    startDark: Boolean,
+    private val onSelect: (String?) -> Unit,
+    private val onNoneInView: () -> Unit,
+) {
     val view: MapView
     private var map: MapLibreMap? = null
     private var style: Style? = null
@@ -98,6 +108,7 @@ private class GasMapHolder(context: Context, startDark: Boolean, private val onS
     private var drawnSelected: String? = "\u0000"
     /** 0 = not placed yet, 1 = placed without knowing where you are, 2 = placed on you. */
     private var framed = 0
+    private var handledCheapest = 0
     private var mapState = Lifecycle.State.INITIALIZED
 
     init {
@@ -199,6 +210,10 @@ private class GasMapHolder(context: Context, startDark: Boolean, private val onS
                 } ?: EMPTY,
             )
         }
+        if (next.cheapestRequest != handledCheapest) {
+            handledCheapest = next.cheapestRequest
+            if (next.cheapestRequest > 0) pickCheapestInView(map, next)
+        }
         if (drawnSelected != next.selectedId) {
             drawnSelected = next.selectedId
             (style.getLayer(LYR_SELECTED) as? CircleLayer)?.setFilter(
@@ -213,6 +228,23 @@ private class GasMapHolder(context: Context, startDark: Boolean, private val onS
                 }
             }
         }
+    }
+
+    /** Picks the cheapest station on screen for the shown fuel and centres the map on it. */
+    private fun pickCheapestInView(map: MapLibreMap, state: GasMapState) {
+        val box = map.projection.visibleRegion.latLngBounds
+        val best = GasPrices.cheapestIn(
+            state.stations, state.fuel,
+            south = box.latitudeSouth, west = box.longitudeWest,
+            north = box.latitudeNorth, east = box.longitudeEast,
+        )
+        if (best == null) {
+            onNoneInView()
+            return
+        }
+        // Already on screen, so the selection step won't pan; centre it so its card doesn't cover it.
+        map.animateCamera(CameraUpdateFactory.newLatLng(LatLng(best.latitude, best.longitude)), 400)
+        onSelect(best.id)
     }
 
     /** Starts on you (or on Montreal when we don't know where you are). */

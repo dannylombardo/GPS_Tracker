@@ -195,6 +195,18 @@ object GasPrices {
         stations.filter { it.station.price(fuel) != null }
             .minWithOrNull(compareBy<NearStation> { it.station.price(fuel) }.thenBy { it.distanceM ?: Double.MAX_VALUE })
 
+    /** The cheapest station for a fuel inside a box on the map (what's on screen). */
+    fun cheapestIn(
+        stations: List<StationPrice>,
+        fuel: Fuel,
+        south: Double,
+        west: Double,
+        north: Double,
+        east: Double,
+    ): StationPrice? =
+        stations.filter { it.latitude in south..north && it.longitude in west..east && it.price(fuel) != null }
+            .minByOrNull { it.price(fuel)!! }
+
     /** The quarter marks of a set of prices, or null with none. */
     fun tiers(prices: List<Double>): PriceTiers? {
         if (prices.isEmpty()) return null
