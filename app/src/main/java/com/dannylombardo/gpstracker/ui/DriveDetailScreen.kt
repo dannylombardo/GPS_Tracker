@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.SatelliteAlt
 import androidx.compose.material.icons.rounded.PauseCircleOutline
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.LocalGasStation
@@ -47,6 +48,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dannylombardo.gpstracker.data.Car
 import com.dannylombardo.gpstracker.data.DriveBin
@@ -297,6 +300,7 @@ private fun MapBox(tripId: Long, route: RouteData?, selectedTime: Long?, onExpan
                 )
             }
             else -> {
+                val satellite = MapTypePrefs.satellite()
                 RouteMap(
                     points = route.points,
                     routeColor = MaterialTheme.colorScheme.primary,
@@ -304,6 +308,7 @@ private fun MapBox(tripId: Long, route: RouteData?, selectedTime: Long?, onExpan
                     modifier = Modifier.fillMaxSize(),
                     stretches = route.stretches,
                     marker = route.markerAt(selectedTime),
+                    satellite = satellite,
                 )
                 // Keeps the preview still while the page scrolls; a tap opens the full map.
                 Box(Modifier.matchParentSize().clickable(onClick = onExpand))
@@ -316,7 +321,13 @@ private fun MapBox(tripId: Long, route: RouteData?, selectedTime: Long?, onExpan
                     iconSize = 18.dp,
                 )
                 if (!isManual) SpeedLegend(Modifier.align(Alignment.TopStart).padding(10.dp))
-                MapAttribution(Modifier.align(Alignment.BottomStart))
+                MapTypeButton(
+                    satellite,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp),
+                    size = 36.dp,
+                    iconSize = 18.dp,
+                )
+                MapAttribution(satellite, Modifier.align(Alignment.BottomStart))
             }
         }
     }
@@ -325,6 +336,7 @@ private fun MapBox(tripId: Long, route: RouteData?, selectedTime: Long?, onExpan
 @Composable
 private fun FullScreenMap(route: RouteData, selectedTime: Long?, onSelect: (Long) -> Unit, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
+    val satellite = MapTypePrefs.satellite()
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         RouteMap(
             points = route.points,
@@ -334,8 +346,16 @@ private fun FullScreenMap(route: RouteData, selectedTime: Long?, onSelect: (Long
             stretches = route.stretches,
             marker = route.markerAt(selectedTime),
             fullScreen = true,
+            satellite = satellite,
         )
-        if (route.fixes.isNotEmpty()) SpeedLegend(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp))
+        Column(
+            Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (route.fixes.isNotEmpty()) SpeedLegend()
+            MapTypeButton(satellite)
+        }
         GlassIconButton(
             Icons.Rounded.Close,
             contentDescription = "Close map",
@@ -343,7 +363,7 @@ private fun FullScreenMap(route: RouteData, selectedTime: Long?, onSelect: (Long
             modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(12.dp),
         )
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()) {
-            MapAttribution()
+            MapAttribution(satellite)
             if (route.canScrub) {
                 GlassCard(
                     modifier = Modifier
@@ -458,9 +478,9 @@ private fun SpeedLegend(modifier: Modifier = Modifier) {
 
 /** OpenStreetMap's licence asks for this credit wherever its map is shown. */
 @Composable
-private fun MapAttribution(modifier: Modifier = Modifier) {
+private fun MapAttribution(satellite: Boolean, modifier: Modifier = Modifier) {
     Text(
-        MAP_ATTRIBUTION,
+        if (satellite) SATELLITE_ATTRIBUTION else MAP_ATTRIBUTION,
         style = MaterialTheme.typography.labelSmall,
         color = if (LocalDarkTheme.current) Color(0xFFBDC1C6) else Color(0xFF3C4043),
         modifier = modifier
@@ -470,6 +490,20 @@ private fun MapAttribution(modifier: Modifier = Modifier) {
                 CircleShape,
             )
             .padding(horizontal = 8.dp, vertical = 2.dp),
+    )
+}
+
+/** Flips the drive maps between the drawn map and satellite photos. Shows what a tap switches to. */
+@Composable
+private fun MapTypeButton(satellite: Boolean, modifier: Modifier = Modifier, size: Dp = 40.dp, iconSize: Dp = 24.dp) {
+    val context = LocalContext.current
+    GlassIconButton(
+        if (satellite) Icons.Rounded.Map else Icons.Rounded.SatelliteAlt,
+        contentDescription = if (satellite) "Show map" else "Show satellite",
+        onClick = { MapTypePrefs.setSatellite(context, !satellite) },
+        modifier = modifier,
+        size = size,
+        iconSize = iconSize,
     )
 }
 
