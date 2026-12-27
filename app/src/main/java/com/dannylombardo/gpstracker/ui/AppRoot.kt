@@ -106,6 +106,10 @@ private sealed interface Page {
         override val depth = 1
     }
 
+    data object GasPrices : Page {
+        override val depth = 1
+    }
+
     data object Cars : Page {
         override val depth = 2
     }
@@ -131,6 +135,7 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel, racing: RacingVie
     val carsOpen by viewModel.carsOpen.collectAsStateWithLifecycle()
     val historyOpen by viewModel.historyOpen.collectAsStateWithLifecycle()
     val fuelHistoryOpen by viewModel.fuelHistoryOpen.collectAsStateWithLifecycle()
+    val gasPricesOpen by viewModel.gasPricesOpen.collectAsStateWithLifecycle()
     val binOpen by viewModel.binOpen.collectAsStateWithLifecycle()
     val dayOpen by viewModel.openDay.collectAsStateWithLifecycle()
     val settingsOpen by viewModel.settingsOpen.collectAsStateWithLifecycle()
@@ -157,6 +162,8 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel, racing: RacingVie
     val barSpace = tabBarSpace()
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    // Fresh gas prices every time the app is opened or comes back to the front.
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.refreshGasPrices() }
     LaunchedEffect(Unit) {
         garage.tabRequests.collect {
             viewModel.closeTrip()
@@ -190,6 +197,7 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel, racing: RacingVie
         dayOpen != null -> Page.Day
         historyOpen -> Page.AllDrives
         fuelHistoryOpen -> Page.AllFillUps
+        gasPricesOpen -> Page.GasPrices
         settingsOpen -> Page.Settings
         else -> Page.Tabs
     }
@@ -204,6 +212,7 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel, racing: RacingVie
             Page.Day -> viewModel.closeDay()
             Page.AllDrives -> viewModel.closeHistory()
             Page.AllFillUps -> viewModel.closeFuelHistory()
+            Page.GasPrices -> viewModel.closeGasPrices()
             Page.Settings -> viewModel.closeSettings()
             Page.Tabs -> Unit
         }
@@ -241,6 +250,7 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel, racing: RacingVie
                 Page.Day -> DayScreen(viewModel, onBack = viewModel::closeDay)
                 Page.AllDrives -> AllDrivesScreen(viewModel, historyList, openedWeeks, onBack = viewModel::closeHistory)
                 Page.AllFillUps -> AllFillUpsScreen(viewModel, fuelHistoryList, openedMonths, onBack = viewModel::closeFuelHistory)
+                Page.GasPrices -> GasPricesScreen(viewModel, onBack = viewModel::closeGasPrices)
                 Page.Bin -> RecentlyDeletedScreen(viewModel, onBack = viewModel::closeBin)
                 Page.Settings -> SettingsScreen(viewModel, onBack = viewModel::closeSettings)
                 Page.Tabs -> TabsPage(
