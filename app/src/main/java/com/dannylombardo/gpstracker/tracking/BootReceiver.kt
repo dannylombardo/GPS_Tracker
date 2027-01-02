@@ -16,6 +16,8 @@ class BootReceiver : BroadcastReceiver() {
         ) {
             return
         }
+        // Nothing is connected right after a restart; a stale "connected" would block drive ends.
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) TrackingPrefs.setCarBluetoothConnected(context, false)
         if (!TrackingPrefs.isAutoTrackEnabled(context)) return
 
         val pending = goAsync()

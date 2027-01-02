@@ -311,15 +311,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         purgeBin()
-        // Tidy up trips left open if the app was killed mid-drive while not tracking now.
-        if (!DriveState.isServiceRunning) {
-            viewModelScope.launch {
-                repository.closeAbandonedTrips(
-                    exceptTripId = null,
-                    minDistanceMeters = DriveTrackingService.MIN_TRIP_METERS,
-                )
-            }
-        }
+        // Drives left open by a killed app are resumed or tidied by DriveRecovery at app start.
     }
 
     /** Called whenever the screen resumes, since permissions can change in system settings. */

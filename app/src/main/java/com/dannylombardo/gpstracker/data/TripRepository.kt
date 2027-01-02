@@ -74,11 +74,27 @@ class TripRepository(private val dao: TripDao) {
      * An unfinished trip whose last fix is newer than [windowMillis] can be picked
      * back up, e.g. when Android restarted the tracking service mid-drive.
      */
-    suspend fun findResumableTrip(now: Long, windowMillis: Long): Trip? =
+    suspend fun findResumableTrip(now: Long, windowMillis: Long, heartbeat: (Long) -> Long = { 0L }): Trip? =
         dao.unfinishedTrips().firstOrNull { trip ->
-            val lastSeen = dao.lastPoint(trip.id)?.time ?: trip.startTime
+            // The tracking service checks in even while the car sits still, when no points are saved.
+            val lastSeen = maxOf(dao.lastPoint(trip.id)?.time ?: trip.startTime, heartbeat(trip.id))
             now - lastSeen <= windowMillis
         }
+
+    /**
+     * Closes open trips nobody has touched for [windowMillis] (a killed app that never came
+     * back), leaving any that could still be resumed, including one that's just starting.
+     */
+    suspend fun closeStaleTrips(now: Long, windowMillis: Long, minDistanceMeters: Double, heartbeat: (Long) -> Long) {
+        dao.unfinishedTrips()
+            .filter { trip ->
+                val lastSeen = maxOf(dao.lastPoint(trip.id)?.time ?: trip.startTime, heartbeat(trip.id))
+                now - lastSeen > windowMillis
+            }
+            .forEach { trip ->
+                finishRecordedTrip(trip.id, trip.distanceMeters, trip.topSpeedMetersPerSecond, minDistanceMeters, trip.startTime)
+            }
+    }
 
     /** Closes trips left open by a crash or a killed process, ending them where the car last moved. */
     suspend fun closeAbandonedTrips(exceptTripId: Long?, minDistanceMeters: Double) {
