@@ -90,10 +90,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import com.dannylombardo.gpstracker.ui.theme.CardStyle
-import com.dannylombardo.gpstracker.ui.theme.HeaderStyle
-import com.dannylombardo.gpstracker.ui.theme.LocalLayoutStyle
-import com.dannylombardo.gpstracker.ui.theme.NavStyle
 
 /*
  * The app's building blocks, in plain Material 3: top app bars, a navigation bar, filled
@@ -117,7 +113,7 @@ internal fun glassEdge(strong: Boolean = false): BorderStroke =
     BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (strong) 0.8f else 0.5f))
 
 /**
- * A card, drawn the way the picked layout says: filled (the default), outlined, raised,
+ * A card: white (charcoal in dark mode) with rounded corners on the grey page. Always
  * tinted, or flat with a line under it. Always opaque, so a swipe's red background never
  * shows through. Clickable when [onClick] is given, with a ripple.
  */
@@ -161,26 +157,16 @@ internal fun GlassCard(
     )
 }
 
-/** The card background and edge for the current layout's card style. */
+/** The card background: a white (or, in dark mode, charcoal) rounded card on the grey page. */
 @Composable
-internal fun Modifier.cardSurface(shape: Shape): Modifier {
-    val scheme = MaterialTheme.colorScheme
-    return when (LocalLayoutStyle.current.cards) {
-        CardStyle.Tonal -> clip(shape).background(scheme.surfaceContainer)
-        CardStyle.Outlined -> clip(shape).background(scheme.surface).border(1.dp, scheme.outlineVariant, shape)
-        CardStyle.Elevated -> shadow(4.dp, shape, clip = false).clip(shape).background(scheme.surfaceContainerLow)
-        CardStyle.Tinted -> clip(shape).background(scheme.primaryContainer.copy(alpha = 0.42f).compositeOver(scheme.surface))
-        CardStyle.Flat -> {
-            val line = scheme.outlineVariant
-            background(scheme.surface).drawBehind {
-                val y = size.height - 0.5.dp.toPx()
-                drawLine(line, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
-            }
-        }
-    }
-}
+internal fun Modifier.cardSurface(shape: Shape): Modifier =
+    clip(shape).background(MaterialTheme.colorScheme.surfaceContainer)
 
-/** A bold coloured card for each screen's headline numbers. */
+/**
+ * A headline card. It used to be a coloured gradient; in the one minimal design it is a
+ * plain card with roomier padding, and [colors] and [watermark] are ignored.
+ */
+@Suppress("UNUSED_PARAMETER")
 @Composable
 internal fun HeroCard(
     colors: List<Color>,
@@ -188,27 +174,14 @@ internal fun HeroCard(
     watermark: ImageVector? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = MaterialTheme.shapes.large
-    Box(
+    Column(
         modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(Brush.linearGradient(colors)),
-    ) {
-        if (watermark != null) {
-            // A big faint symbol tucked into the corner, for a bit of character.
-            Icon(
-                watermark,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.08f),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .offset(x = 36.dp, y = 36.dp)
-                    .size(190.dp),
-            )
-        }
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
-    }
+            .cardSurface(MaterialTheme.shapes.large)
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        content = content,
+    )
 }
 
 /** The page background: Material's surface colour. */
@@ -245,15 +218,13 @@ internal fun PageScaffold(
     actions: @Composable RowScope.() -> Unit = {},
     bottomSpace: Dp = 0.dp,
     bottomBar: (@Composable BoxScope.() -> Unit)? = null,
-    topTabs: (@Composable () -> Unit)? = null,
     subBar: (@Composable () -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val status = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val tabsHeight = (if (topTabs != null) TopTabsHeight else 0.dp) + (if (subBar != null) SubBarHeight else 0.dp)
+    val tabsHeight = if (subBar != null) SubBarHeight else 0.dp
     val padding = PaddingValues(top = status + TopBarHeight + tabsHeight, bottom = nav + bottomSpace)
-    val header = LocalLayoutStyle.current.header
     Box(modifier.fillMaxSize()) {
         AppBackground()
         content(padding)
@@ -263,21 +234,17 @@ internal fun PageScaffold(
                 // The title always lives in the bar now, so content starts right under it.
                 // Main tabs get a bigger title in the Large header style.
                 showTitle = true,
-                large = header == HeaderStyle.Large && onBack == null,
-                centered = header == HeaderStyle.Centered,
+                large = onBack == null,
+                centered = false,
                 raised = scrolled,
                 onBack = onBack,
                 actions = actions,
             )
-            topTabs?.invoke()
             subBar?.invoke()
         }
         bottomBar?.invoke(this)
     }
 }
-
-/** Height of the tab row under the top bar, in the Top tabs layout. */
-internal val TopTabsHeight = 48.dp
 
 /** Height of a page's own switch row pinned under the top bar (e.g. the Garage tab's My car / Stats). */
 internal val SubBarHeight = 52.dp
@@ -294,17 +261,15 @@ private fun AppTopBar(
     actions: @Composable RowScope.() -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val container by animateColorAsState(
-        if (raised) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface,
-        label = "bar",
-    )
+    // The bar is the page's own colour, so the title sits on the page like One UI's headers.
+    val container = MaterialTheme.colorScheme.surface
     val titleAlpha by animateFloatAsState(if (showTitle) 1f else 0f, label = "title")
     val titleContent: @Composable () -> Unit = {
         Text(
             title,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            style = if (large) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
+            style = if (large) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
             modifier = Modifier.alpha(titleAlpha),
         )
     }
@@ -425,20 +390,12 @@ internal fun LargeTitle(title: String, subtitle: String? = null) {
 /** One of the navigation bar's destinations. */
 internal class TabItem(val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
 
-/** Room the bottom tab bar takes in the current layout (none for the side rail and top tabs). */
+/** Room the bottom tab bar takes. */
+@Suppress("FunctionOnlyReturningConstant")
 @Composable
-internal fun tabBarSpace(): Dp = when (LocalLayoutStyle.current.nav) {
-    NavStyle.Bar -> 80.dp
-    NavStyle.IconsOnly -> 64.dp
-    NavStyle.Floating -> 84.dp
-    NavStyle.Rail, NavStyle.Top -> 0.dp
-}
+internal fun tabBarSpace(): Dp = 80.dp
 
-/**
- * The bottom tab bar in the current layout's style: the Material navigation bar, a slim
- * icons-only bar, or a floating pill. (The side rail and top tabs are [AppNavigationRail]
- * and [AppTopTabs].)
- */
+/** The Material navigation bar, on the card colour, with a soft pill behind the current tab. */
 @Composable
 internal fun AppNavigationBar(
     items: List<TabItem>,
@@ -446,144 +403,14 @@ internal fun AppNavigationBar(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    when (LocalLayoutStyle.current.nav) {
-        NavStyle.Floating -> FloatingTabBar(items, selected, onSelect, modifier)
-        NavStyle.IconsOnly -> SlimTabBar(items, selected, onSelect, modifier)
-        else -> NavigationBar(modifier = modifier, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-            items.forEachIndexed { index, item ->
-                val isSelected = index == selected
-                NavigationBarItem(
-                    selected = isSelected,
-                    onClick = { onSelect(index) },
-                    icon = { Icon(if (isSelected) item.selectedIcon else item.icon, contentDescription = null) },
-                    label = { Text(item.label) },
-                )
-            }
-        }
-    }
-}
-
-/** A short bar of icons; the current tab gets a pill with its name. */
-@Composable
-private fun SlimTabBar(items: List<TabItem>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = modifier.fillMaxWidth()) {
-        Row(
-            Modifier
-                .navigationBarsPadding()
-                .height(64.dp)
-                .padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            items.forEachIndexed { index, item ->
-                PillTab(item, index == selected, onClick = { onSelect(index) })
-            }
-        }
-    }
-}
-
-/** A rounded tab bar floating over the page with a shadow. */
-@Composable
-private fun FloatingTabBar(items: List<TabItem>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier) {
-    Box(modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            shadowElevation = 8.dp,
-            tonalElevation = 3.dp,
-            modifier = Modifier.fillMaxWidth().height(64.dp),
-        ) {
-            Row(
-                Modifier.padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                items.forEachIndexed { index, item ->
-                    PillTab(item, index == selected, onClick = { onSelect(index) })
-                }
-            }
-        }
-    }
-}
-
-/** An icon that grows a coloured pill with its label when it's the current tab. */
-@Composable
-private fun PillTab(item: TabItem, selected: Boolean, onClick: () -> Unit) {
-    val container by animateColorAsState(
-        if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-        label = "pill",
-    )
-    val tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
-        Modifier
-            .clip(CircleShape)
-            .background(container)
-            .clickable(onClick = onClick)
-            .semantics { contentDescription = item.label }
-            .animateContentSize()
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(if (selected) item.selectedIcon else item.icon, contentDescription = null, tint = tint)
-        if (selected) {
-            Spacer(Modifier.width(8.dp))
-            Text(item.label, style = MaterialTheme.typography.labelLarge, color = tint, maxLines = 1)
-        }
-    }
-}
-
-/** Tabs down the left edge, Material's navigation rail, with Settings at the bottom. */
-@Composable
-internal fun AppNavigationRail(
-    items: List<TabItem>,
-    selected: Int,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-    footer: @Composable () -> Unit = {},
-) {
-    NavigationRail(
-        modifier = modifier.fillMaxHeight(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        windowInsets = WindowInsets.systemBars,
-    ) {
-        Spacer(Modifier.weight(1f))
+    NavigationBar(modifier = modifier, containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp) {
         items.forEachIndexed { index, item ->
             val isSelected = index == selected
-            NavigationRailItem(
+            NavigationBarItem(
                 selected = isSelected,
                 onClick = { onSelect(index) },
                 icon = { Icon(if (isSelected) item.selectedIcon else item.icon, contentDescription = null) },
-                label = { Text(item.label, maxLines = 1) },
-            )
-            Spacer(Modifier.height(4.dp))
-        }
-        Spacer(Modifier.weight(1f))
-        footer()
-    }
-}
-
-/** Tabs in a row under the top bar. */
-@Composable
-internal fun AppTopTabs(items: List<TabItem>, selected: Int, onSelect: (Int) -> Unit, raised: Boolean) {
-    val container by animateColorAsState(
-        if (raised) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface,
-        label = "tabs",
-    )
-    ScrollableTabRow(
-        selectedTabIndex = selected,
-        containerColor = container,
-        edgePadding = 8.dp,
-        modifier = Modifier.fillMaxWidth().height(TopTabsHeight),
-    ) {
-        items.forEachIndexed { index, item ->
-            val isSelected = index == selected
-            Tab(
-                selected = isSelected,
-                onClick = { onSelect(index) },
-                text = { Text(item.label, maxLines = 1) },
-                icon = null,
-                selectedContentColor = MaterialTheme.colorScheme.primary,
-                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                label = { Text(item.label) },
             )
         }
     }

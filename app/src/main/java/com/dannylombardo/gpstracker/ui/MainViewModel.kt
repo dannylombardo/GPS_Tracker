@@ -41,8 +41,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import com.dannylombardo.gpstracker.ui.theme.Appearance
-import com.dannylombardo.gpstracker.ui.theme.ThemeMode
 import com.dannylombardo.gpstracker.data.EveryoneWeek
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -283,27 +281,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _settingsOpen = MutableStateFlow(false)
     val settingsOpen: StateFlow<Boolean> = _settingsOpen.asStateFlow()
-
-    /** Light, dark, or following the phone. */
-    private val _themeMode = MutableStateFlow(AppearancePrefs.themeMode(application))
-    val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
-
-    private val _wallpaperColors = MutableStateFlow(AppearancePrefs.wallpaperColors(application))
-    val wallpaperColors: StateFlow<Boolean> = _wallpaperColors.asStateFlow()
-
-    /** Whether kilometre totals count up from zero (the main page only on opening the app). */
-    /** Colour theme, fonts and layout, picked on the Theme & layout page. */
-    private val _appearance = MutableStateFlow(AppearancePrefs.appearance(application))
-    val appearance: StateFlow<Appearance> = _appearance.asStateFlow()
-
-    /** Whether the Theme & layout page is open, and which of its sections to show. */
-    private val _appearanceOpen = MutableStateFlow(false)
-    val appearanceOpen: StateFlow<Boolean> = _appearanceOpen.asStateFlow()
-    private val _appearanceSection = MutableStateFlow(0)
-    val appearanceSection: StateFlow<Int> = _appearanceSection.asStateFlow()
-
-    private val _countUp = MutableStateFlow(AppearancePrefs.countUp(application))
-    val countUp: StateFlow<Boolean> = _countUp.asStateFlow()
 
     private val _stationSpotting = MutableStateFlow(TrackingPrefs.isStationSpottingEnabled(application))
     val stationSpotting: StateFlow<Boolean> = _stationSpotting.asStateFlow()
@@ -662,40 +639,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun closeSettings() {
         _settingsOpen.value = false
-    }
-
-    fun setThemeMode(mode: ThemeMode) {
-        AppearancePrefs.setThemeMode(app, mode)
-        _themeMode.value = mode
-    }
-
-    fun setWallpaperColors(on: Boolean) {
-        AppearancePrefs.setWallpaperColors(app, on)
-        _wallpaperColors.value = on
-    }
-
-    fun openAppearance(section: Int = 0) {
-        _appearanceSection.value = section
-        _appearanceOpen.value = true
-    }
-
-    fun showAppearanceSection(section: Int) {
-        _appearanceSection.value = section
-    }
-
-    fun closeAppearance() {
-        _appearanceOpen.value = false
-    }
-
-    fun updateAppearance(change: (Appearance) -> Appearance) {
-        val next = change(_appearance.value)
-        _appearance.value = next
-        AppearancePrefs.setAppearance(app, next)
-    }
-
-    fun setCountUp(on: Boolean) {
-        AppearancePrefs.setCountUp(app, on)
-        _countUp.value = on
     }
 
     fun setStationSpotting(enabled: Boolean) {

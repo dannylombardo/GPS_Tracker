@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,6 +46,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
@@ -76,9 +78,6 @@ import com.dannylombardo.gpstracker.data.Driver
 import com.dannylombardo.gpstracker.tracking.Permissions
 import com.dannylombardo.gpstracker.data.Trip
 import com.dannylombardo.gpstracker.data.WeeklySummary
-import com.dannylombardo.gpstracker.ui.theme.LocalDesigns
-import com.dannylombardo.gpstracker.ui.theme.WeekDesign
-import com.dannylombardo.gpstracker.ui.theme.DriveRowDesign
 import com.dannylombardo.gpstracker.ui.theme.HeroColors
 import com.dannylombardo.gpstracker.ui.theme.apple
 import com.dannylombardo.gpstracker.ui.theme.tabular
@@ -214,8 +213,8 @@ internal fun DrivesScreen(viewModel: MainViewModel, listState: LazyListState, pa
 }
 
 /**
- * The headline card: the week's kilometres, a bar per day, and the rest of the week's figures.
- * This is the original design; the others picked in Theme & layout are in WeekDesigns.kt.
+ * The headline card: the week's kilometres in big light type, a slim bar per day (tap one for
+ * that day's summary), and the rest of the week's figures in two quiet rows.
  */
 @Composable
 internal fun WeekCard(
@@ -226,11 +225,6 @@ internal fun WeekCard(
     onNext: () -> Unit,
     onDayClick: (Int) -> Unit,
 ) {
-    val design = LocalDesigns.current.week
-    if (design != WeekDesign.Classic) {
-        AltWeekCard(design, week, isCurrentWeek, carSplit, onPrevious, onNext, onDayClick)
-        return
-    }
     val onHero = HeroColors.content
     HeroCard(HeroColors.drive) {
         run {
@@ -257,12 +251,13 @@ internal fun WeekCard(
             WeekBars(
                 dailyMeters = week.dailyDistanceMeters,
                 todayIndex = if (isCurrentWeek) today.dayOfWeek.value - 1 else null,
-                barColor = onHero,
-                trackColor = onHero.copy(alpha = 0.12f),
-                labelColor = onHero.copy(alpha = 0.75f),
+                barColor = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 onDayClick = onDayClick,
             )
 
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HeroStat("Drives", week.driveCount.toString(), onHero, Modifier.weight(1f))
                 HeroStat("Time", formatDuration(week.drivingMillis, zero = "0 min"), onHero, Modifier.weight(1f))
@@ -383,18 +378,10 @@ private fun WhoDroveCard(
     }
 }
 
-/** A drive in a list, in the design picked in Theme & layout (the others are in RowDesigns.kt). */
-@Composable
-internal fun DriveRow(trip: Trip, carName: String?, viewModel: MainViewModel, onClick: () -> Unit) {
-    when (val design = LocalDesigns.current.driveRow) {
-        DriveRowDesign.Classic -> ClassicDriveRow(trip, carName, viewModel, onClick)
-        else -> AltDriveRow(design, trip, carName, viewModel, onClick)
-    }
-}
-
+/** A drive in a list: a small route thumbnail, where or when it went, and the kilometres. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ClassicDriveRow(trip: Trip, carName: String?, viewModel: MainViewModel, onClick: () -> Unit) {
+internal fun DriveRow(trip: Trip, carName: String?, viewModel: MainViewModel, onClick: () -> Unit) {
     val end = trip.endTime ?: trip.startTime
     val route by produceState<List<LatLon>?>(null, trip.id, trip.plannedRoute) { value = viewModel.routePreview(trip) }
     GlassCard(
@@ -406,8 +393,8 @@ private fun ClassicDriveRow(trip: Trip, carName: String?, viewModel: MainViewMod
             Box(
                 Modifier
                     .sharedElementBounds(driveMapKey(trip.id))
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(14.dp))
                     .background(MaterialTheme.apple.fill),
                 contentAlignment = Alignment.Center,
             ) {
@@ -579,7 +566,7 @@ private fun LiveDriveCard(trip: Trip, cars: List<Car>, car: Car?, onPickCar: (Lo
     HeroCard(HeroColors.live, watermark = Icons.Rounded.LocationOn) {
         run {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(10.dp).alpha(dotAlpha).background(Color(0xFFFF5A4E), CircleShape))
+                Box(Modifier.size(10.dp).alpha(dotAlpha).background(MaterialTheme.apple.red, CircleShape))
                 Spacer(Modifier.width(8.dp))
                 Text("Recording a drive", style = MaterialTheme.typography.titleMedium, color = onHero)
             }
@@ -595,20 +582,16 @@ private fun LiveDriveCard(trip: Trip, cars: List<Car>, car: Car?, onPickCar: (Lo
             // The live dash: big speedometer, trip meter and speed trace.
             val garage: com.dannylombardo.gpstracker.ui.garage.GarageViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PrimaryButton(
+                TintedButton(
                     "Live dash",
                     onClick = { garage.open(com.dannylombardo.gpstracker.ui.garage.GaragePage.Live) },
                     icon = Icons.Rounded.Speed,
-                    container = onHero.copy(alpha = 0.2f),
-                    content = onHero,
                     modifier = Modifier.weight(1f),
                 )
                 PrimaryButton(
                     "End drive",
                     onClick = onEndDrive,
                     icon = Icons.Rounded.Stop,
-                    container = onHero,
-                    content = HeroColors.live.last(),
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -617,23 +600,21 @@ private fun LiveDriveCard(trip: Trip, cars: List<Car>, car: Car?, onPickCar: (Lo
 }
 
 /**
- * Starting a drive by hand. Just the button: the car new drives go to is picked on the Your cars page
- * ("Use for new drives"), and the auto-detect switch lives in Settings.
+ * Starting a drive by hand: one quiet full-width button, no card. The car new drives go to is
+ * picked on the Your cars page ("Use for new drives"), and the auto-detect switch lives in Settings.
  */
 @Composable
 private fun TrackingCard(
     canAutoTrack: Boolean,
     onStartDrive: () -> Unit,
 ) {
-    GlassCard {
-        TintedButton(
-            "Start a drive now",
-            onClick = onStartDrive,
-            icon = Icons.Rounded.PlayArrow,
-            enabled = canAutoTrack,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
+    TintedButton(
+        "Start a drive",
+        onClick = onStartDrive,
+        icon = Icons.Rounded.PlayArrow,
+        enabled = canAutoTrack,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+    )
 }
 
 @Composable

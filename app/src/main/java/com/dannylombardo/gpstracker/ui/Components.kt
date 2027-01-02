@@ -35,8 +35,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.dannylombardo.gpstracker.ui.theme.LocalDesigns
-import com.dannylombardo.gpstracker.ui.theme.StatDesign
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import com.dannylombardo.gpstracker.ui.theme.tabular
@@ -105,12 +103,7 @@ internal fun StatTile(
 ) {
     GlassCard(modifier = modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(
-                Modifier.size(30.dp).background(accent.copy(alpha = 0.14f), RoundedCornerShape(9.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
-            }
+            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
             Text(value, style = MaterialTheme.typography.titleLarge.tabular())
             Text(
                 label,
@@ -127,33 +120,13 @@ internal fun StatRow(content: @Composable RowScope.() -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), content = content)
 }
 
-/** A small value and label on a coloured hero card, in the picked stat design. */
+/** A small figure with its label under it, for the headline cards. */
 @Composable
 internal fun HeroStat(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
-    val design = LocalDesigns.current.stats
-    val pill = RoundedCornerShape(20.dp)
-    val box = RoundedCornerShape(14.dp)
-    Column(
-        when (design) {
-            StatDesign.Boxed -> modifier
-                .background(color.copy(alpha = 0.14f), box)
-                .border(0.5.dp, color.copy(alpha = 0.18f), box)
-                .padding(horizontal = 10.dp, vertical = 8.dp)
-            StatDesign.Pills -> modifier
-                .background(color.copy(alpha = 0.18f), pill)
-                .padding(horizontal = 6.dp, vertical = 8.dp)
-            StatDesign.Plain -> modifier.padding(vertical = 2.dp)
-            StatDesign.Divided -> modifier
-                .drawBehind {
-                    drawLine(color.copy(alpha = 0.35f), Offset(0f, 2.dp.toPx()), Offset(0f, size.height - 2.dp.toPx()), 1.5.dp.toPx())
-                }
-                .padding(start = 10.dp, top = 2.dp, bottom = 2.dp)
-        },
-        horizontalAlignment = if (design == StatDesign.Pills) Alignment.CenterHorizontally else Alignment.Start,
-    ) {
+    Column(modifier.padding(vertical = 2.dp)) {
         Text(
             value,
-            style = (if (design == StatDesign.Plain) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium).tabular(),
+            style = MaterialTheme.typography.titleMedium.tabular(),
             color = color,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -161,16 +134,14 @@ internal fun HeroStat(label: String, value: String, color: Color, modifier: Modi
         Text(
             label,
             style = MaterialTheme.typography.labelMedium,
-            color = color.copy(alpha = 0.8f),
-            // Centred pills are narrower, so their labels may take two lines rather than be cut off.
-            maxLines = if (design == StatDesign.Pills) 2 else 1,
-            textAlign = if (design == StatDesign.Pills) TextAlign.Center else TextAlign.Start,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
-/** Whether kilometre totals count up from zero (Settings > Count up kilometres). */
+/** Whether kilometre totals count up from zero. Always on; kept so tests and previews can turn it off. */
 internal val LocalCountUp = staticCompositionLocalOf { true }
 
 /**
@@ -214,7 +185,7 @@ internal fun CountingKm(
     BigNumber(String.format(Locale.getDefault(), "%.1f", shown.value), "km", color = color, style = style, modifier = modifier)
 }
 
-/** A round frosted arrow button for the coloured headline cards. */
+/** A round arrow button for the headline cards, like the previous/next week arrows. */
 @Composable
 internal fun HeroArrow(icon: ImageVector, contentDescription: String, enabled: Boolean, onClick: () -> Unit) {
     // A 48dp touch area (Android's minimum) around the 36dp circle you see.
@@ -228,13 +199,13 @@ internal fun HeroArrow(icon: ImageVector, contentDescription: String, enabled: B
         Box(
             Modifier
                 .size(36.dp)
-                .background(Color.White.copy(alpha = if (enabled) 0.2f else 0.08f), CircleShape),
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (enabled) 1f else 0.5f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 icon,
                 contentDescription = contentDescription,
-                tint = Color.White.copy(alpha = if (enabled) 1f else 0.35f),
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.3f),
                 modifier = Modifier.size(22.dp),
             )
         }

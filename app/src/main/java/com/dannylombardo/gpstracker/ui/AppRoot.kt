@@ -69,8 +69,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.dannylombardo.gpstracker.ui.theme.LocalLayoutStyle
-import com.dannylombardo.gpstracker.ui.theme.NavStyle
 import androidx.compose.foundation.layout.Row
 import java.time.LocalDate
 import java.time.YearMonth
@@ -114,10 +112,6 @@ private sealed interface Page {
         override val depth = 2
     }
 
-    data object Appearance : Page {
-        override val depth = 2
-    }
-
     data object Bin : Page {
         override val depth = 2
     }
@@ -144,7 +138,6 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel, racing: RacingVie
     val fuelUpStats by viewModel.fuelUpStats.collectAsStateWithLifecycle()
     val tripDraft by viewModel.tripDraft.collectAsStateWithLifecycle()
     val suggestedPlaces by viewModel.suggestedPlaces.collectAsStateWithLifecycle()
-    val countUp by viewModel.countUp.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(Tab.Drives) }
     // The Garage tab holds two views: the car itself, and its stats and badges.
     var garageSection by rememberSaveable { mutableStateOf(GarageSection.Car) }
@@ -189,9 +182,7 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel, racing: RacingVie
         }
     }
 
-    val appearanceOpen by viewModel.appearanceOpen.collectAsStateWithLifecycle()
     val page = openTripId?.let { Page.Drive(it) } ?: when {
-        appearanceOpen -> Page.Appearance
         binOpen -> Page.Bin
         carsOpen -> Page.Cars
         dayOpen != null -> Page.Day
@@ -208,7 +199,6 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel, racing: RacingVie
             is Page.Drive -> viewModel.closeTrip()
             Page.Bin -> viewModel.closeBin()
             Page.Cars -> viewModel.closeCars()
-            Page.Appearance -> viewModel.closeAppearance()
             Page.Day -> viewModel.closeDay()
             Page.AllDrives -> viewModel.closeHistory()
             Page.AllFillUps -> viewModel.closeFuelHistory()
@@ -219,7 +209,7 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel, racing: RacingVie
     }
 
     val driveLabels by garage.driveLabels.collectAsStateWithLifecycle()
-    CompositionLocalProvider(LocalCountUp provides countUp, LocalDriveLabels provides driveLabels) {
+    CompositionLocalProvider(LocalDriveLabels provides driveLabels) {
     Box(Modifier.fillMaxSize()) {
         // Lets a drive's route thumbnail grow into its map when the drive opens, and shrink back.
         SharedTransitionLayout {
@@ -246,7 +236,6 @@ fun AppRoot(viewModel: MainViewModel, garage: GarageViewModel, racing: RacingVie
             when (shownPage) {
                 is Page.Drive -> DriveDetailScreen(tripId = shownPage.tripId, viewModel = viewModel, onBack = viewModel::closeTrip)
                 Page.Cars -> CarsScreen(viewModel = viewModel, onBack = viewModel::closeCars)
-                Page.Appearance -> AppearanceScreen(viewModel, onBack = viewModel::closeAppearance)
                 Page.Day -> DayScreen(viewModel, onBack = viewModel::closeDay)
                 Page.AllDrives -> AllDrivesScreen(viewModel, historyList, openedWeeks, onBack = viewModel::closeHistory)
                 Page.AllFillUps -> AllFillUpsScreen(viewModel, fuelHistoryList, openedMonths, onBack = viewModel::closeFuelHistory)
@@ -359,12 +348,7 @@ private fun TabsPage(
     val scrolled by list.scrolledState()
     val titleGone by list.largeTitleGoneState()
     val items = remember { Tab.entries.map { TabItem(it.label, it.icon, it.selectedIcon) } }
-    val nav = LocalLayoutStyle.current.nav
     val barSpace = tabBarSpace()
-    Row(Modifier.fillMaxSize()) {
-    if (nav == NavStyle.Rail) {
-        AppNavigationRail(items = items, selected = tab.ordinal, onSelect = { onTab(Tab.entries[it]) })
-    }
     val haptics = LocalHapticFeedback.current
     val selectTab: (Int) -> Unit = { index ->
         if (index != tab.ordinal) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -374,13 +358,7 @@ private fun TabsPage(
         title = tab.label,
         scrolled = scrolled,
         showTitle = titleGone,
-        modifier = Modifier.weight(1f),
         bottomSpace = barSpace,
-        topTabs = if (nav == NavStyle.Top) {
-            { AppTopTabs(items, tab.ordinal, onSelect = selectTab, raised = scrolled) }
-        } else {
-            null
-        },
         subBar = if (tab == Tab.Garage) {
             { GarageSwitcher(garageSection, onGarageSection, raised = scrolled) }
         } else {
@@ -402,14 +380,12 @@ private fun TabsPage(
             GlassIconButton(Icons.Rounded.Settings, contentDescription = "Settings", onClick = viewModel::openSettings)
         },
         bottomBar = {
-            if (nav != NavStyle.Rail && nav != NavStyle.Top) {
-                AppNavigationBar(
-                    items = items,
-                    selected = tab.ordinal,
-                    onSelect = selectTab,
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
-            }
+            AppNavigationBar(
+                items = items,
+                selected = tab.ordinal,
+                onSelect = selectTab,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
         },
     ) { padding ->
         // Material's fade-through: the old tab fades out, the new one fades in while settling from slightly smaller.
@@ -434,7 +410,6 @@ private fun TabsPage(
             }
         }
     }
-    }
 }
 
 /** The two halves of the Garage tab. */
@@ -444,7 +419,7 @@ internal enum class GarageSection(val label: String) { Car("My car"), Stats("Sta
 @Composable
 private fun GarageSwitcher(section: GarageSection, onSelect: (GarageSection) -> Unit, raised: Boolean) {
     val container by animateColorAsState(
-        if (raised) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface,
+        MaterialTheme.colorScheme.surface,
         label = "switcher",
     )
     Box(

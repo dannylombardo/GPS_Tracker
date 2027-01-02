@@ -104,8 +104,8 @@ private fun RunScreen(vm: RacingViewModel, id: Long) {
                 Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     headline.forEach { (mid, m) ->
                         Column {
-                            Text(Metrics.def(mid)?.label ?: mid, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
-                            Text(formatRunSeconds(m.seconds), style = MaterialTheme.typography.headlineSmall.tabular(), color = Color.White)
+                            Text(Metrics.def(mid)?.label ?: mid, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f))
+                            Text(formatRunSeconds(m.seconds), style = MaterialTheme.typography.headlineSmall.tabular(), color = MaterialTheme.colorScheme.onSurface)
                         }
                     }
                 }
@@ -221,22 +221,22 @@ private fun SessionScreen(vm: RacingViewModel, id: Long) {
             HeroCard(listOf(green, Color(0xFF053D20))) {
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     Column {
-                        Text("Best lap", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
-                        Text(best?.let { formatLap(it.time) } ?: "–", style = MaterialTheme.typography.headlineMedium.tabular(), color = Color.White)
+                        Text("Best lap", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f))
+                        Text(best?.let { formatLap(it.time) } ?: "–", style = MaterialTheme.typography.headlineMedium.tabular(), color = MaterialTheme.colorScheme.onSurface)
                     }
                     Column {
-                        Text("Laps", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
-                        Text("${s.laps.size}", style = MaterialTheme.typography.headlineMedium.tabular(), color = Color.White)
+                        Text("Laps", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f))
+                        Text("${s.laps.size}", style = MaterialTheme.typography.headlineMedium.tabular(), color = MaterialTheme.colorScheme.onSurface)
                     }
                     val avg = s.laps.takeIf { it.isNotEmpty() }?.map { it.time }?.average()
                     Column {
-                        Text("Average", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
-                        Text(avg?.let { formatLap(it) } ?: "–", style = MaterialTheme.typography.headlineMedium.tabular(), color = Color.White)
+                        Text("Average", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f))
+                        Text(avg?.let { formatLap(it) } ?: "–", style = MaterialTheme.typography.headlineMedium.tabular(), color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
                 val trackBest = s.track?.bestLapTime
                 if (trackBest != null) {
-                    Text("Track record ${formatLap(trackBest)}", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f))
+                    Text("Track record ${formatLap(trackBest)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f))
                 }
             }
         }

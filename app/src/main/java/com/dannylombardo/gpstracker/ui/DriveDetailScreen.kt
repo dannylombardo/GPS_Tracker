@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -61,7 +62,6 @@ import com.dannylombardo.gpstracker.data.SpeedBand
 import com.dannylombardo.gpstracker.data.SpeedRuns
 import com.dannylombardo.gpstracker.data.Trip
 import com.dannylombardo.gpstracker.ui.theme.RouteColors
-import com.dannylombardo.gpstracker.ui.theme.HeroColors
 import com.dannylombardo.gpstracker.ui.theme.LocalDarkTheme
 import com.dannylombardo.gpstracker.ui.theme.apple
 import androidx.compose.foundation.border
@@ -592,114 +592,38 @@ private fun TimePoint(color: Color, label: String, time: String) {
     }
 }
 
+/**
+ * The drive's figures on one plain card, two to a row: top and average speed, time moving
+ * and stopped, average while moving and what the fuel cost. No dial, just the numbers.
+ */
 @Composable
 private fun Stats(trip: Trip, profile: RouteProfile?, fuelCost: Double?) {
     val moving = profile?.movingMillis?.takeIf { it > 0 }
     val movingAverage = profile?.movingAverageMetersPerSecond(trip.distanceMeters)
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        val top = trip.topSpeedMetersPerSecond
-        if (top != null) {
-            // The dial already shows top and average speed, so the tiles below add new figures instead.
-            Dash(top * 3.6, trip.averageSpeedMetersPerSecond?.times(3.6))
-        } else {
-            StatRow {
-                StatTile(
-                    Icons.Rounded.Speed,
-                    "Average speed",
-                    formatSpeed(trip.averageSpeedMetersPerSecond),
-                    Modifier.weight(1f),
-                    MaterialTheme.apple.blue,
-                )
-                StatTile(
-                    Icons.AutoMirrored.Rounded.TrendingUp,
-                    "Top speed",
-                    formatSpeed(trip.topSpeedMetersPerSecond),
-                    Modifier.weight(1f),
-                    MaterialTheme.apple.red,
-                )
-            }
-        }
-        StatRow {
-            StatTile(Icons.Rounded.Timer, "Moving", moving?.let { formatDuration(it) } ?: "–", Modifier.weight(1f), MaterialTheme.apple.green)
-            StatTile(
-                Icons.Rounded.PauseCircleOutline,
-                "Stopped",
-                profile?.let { formatDuration(it.stoppedMillis, zero = "0 min") } ?: "–",
-                Modifier.weight(1f),
-                MaterialTheme.apple.orange,
-            )
-        }
-        if (movingAverage != null || fuelCost != null) {
-            StatRow {
-                if (movingAverage != null) {
-                    StatTile(
-                        Icons.Rounded.Speed,
-                        "Avg while moving",
-                        formatSpeed(movingAverage),
-                        Modifier.weight(1f),
-                        MaterialTheme.apple.blue,
-                    )
-                }
-                if (fuelCost != null) {
-                    StatTile(
-                        Icons.Rounded.LocalGasStation,
-                        "Fuel cost, about",
-                        formatMoney(fuelCost),
-                        Modifier.weight(1f),
-                        MaterialTheme.apple.orange,
-                    )
-                }
-            }
-        }
+    val figures = buildList {
+        add("Top speed" to formatSpeed(trip.topSpeedMetersPerSecond))
+        add("Average speed" to formatSpeed(trip.averageSpeedMetersPerSecond))
+        add("Moving" to (moving?.let { formatDuration(it) } ?: "–"))
+        add("Stopped" to (profile?.let { formatDuration(it.stoppedMillis, zero = "0 min") } ?: "–"))
+        if (movingAverage != null) add("Avg while moving" to formatSpeed(movingAverage))
+        if (fuelCost != null) add("Fuel cost, about" to formatMoney(fuelCost))
     }
-}
-
-/**
- * The drive's speedometer on a carbon dashboard: the needle swings up to the top speed,
- * a dot on the rim marks the average, and the rim is painted in the map's speed colours.
- */
-@Composable
-private fun Dash(topKmh: Double, averageKmh: Double?) {
-    val max = gaugeMax(topKmh * 1.1, 20.0, 120.0)
-    val onHero = HeroColors.content
-    HeroCard(HeroColors.carbon) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Gauge(
-                value = topKmh.toFloat(),
-                max = max,
-                valueText = String.format(java.util.Locale.getDefault(), "%.0f", topKmh),
-                unit = "km/h top",
-                zones = listOf(
-                    GaugeZone(0f, 10f, SpeedBand.CRAWLING.color()),
-                    GaugeZone(10f, 50f, SpeedBand.SLOW.color()),
-                    GaugeZone(50f, 90f, SpeedBand.FAST.color()),
-                    GaugeZone(90f, max, SpeedBand.FASTEST.color()),
-                ),
-                marker = averageKmh?.toFloat(),
-                majorStep = if (max > 160) 40f else 20f,
-                content = onHero,
-                needle = MaterialTheme.apple.racing,
-                modifier = Modifier.weight(1.2f),
-            )
-            Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                DashReadout("Top speed", formatSpeed(topKmh / 3.6), onHero)
-                DashReadout("Average", averageKmh?.let { formatSpeed(it / 3.6) } ?: "–", onHero, dot = true)
+    GlassCard(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
+        figures.chunked(2).forEachIndexed { index, pair ->
+            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+                pair.forEach { (label, value) -> Figure(label, value, Modifier.weight(1f)) }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
 }
 
 @Composable
-private fun DashReadout(label: String, value: String, color: Color, dot: Boolean = false) {
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (dot) {
-                Box(Modifier.size(7.dp).background(color, CircleShape))
-                Spacer(Modifier.width(6.dp))
-            }
-            Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = color.copy(alpha = 0.7f))
-        }
-        Text(value, style = MaterialTheme.typography.titleLarge.tabular(), color = color)
+private fun Figure(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleLarge.tabular())
     }
 }
 
