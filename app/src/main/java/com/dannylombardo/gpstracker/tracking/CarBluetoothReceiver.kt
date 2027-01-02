@@ -29,14 +29,18 @@ class CarBluetoothReceiver : BroadcastReceiver() {
         if (!CarBluetoothDevices.counts(device.address, isCarAudio(device), picked)) return
 
         when (intent.action) {
-            BluetoothDevice.ACTION_ACL_CONNECTED ->
+            BluetoothDevice.ACTION_ACL_CONNECTED -> {
+                TrackingPrefs.setCarBluetoothConnected(context, true)
                 DriveTrackingService.vehicleEntered(
                     context,
                     DriveTrigger.BLUETOOTH,
                     carId = CarBluetoothDevices.carFor(device.address, picked),
                 )
-            BluetoothDevice.ACTION_ACL_DISCONNECTED ->
+            }
+            BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
+                TrackingPrefs.setCarBluetoothConnected(context, false)
                 if (DriveState.isServiceRunning) DriveTrackingService.vehicleExited(context, fromBluetooth = true)
+            }
         }
     }
 

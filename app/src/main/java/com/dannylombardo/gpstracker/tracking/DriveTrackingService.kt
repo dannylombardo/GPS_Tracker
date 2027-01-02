@@ -82,6 +82,13 @@ class DriveTrackingService : LifecycleService() {
     /** The car whose Bluetooth connected for this drive, if it's linked to one. */
     private var triggerCarId: Long? = null
     private var exitJob: Job? = null
+    /** The "left the car" signal being checked, if any. */
+    private var exitWatch: ExitWatch? = null
+    /** The car's Bluetooth dropped during this drive and hasn't come back. */
+    private var carBluetoothLost = false
+    /** The car's Bluetooth dropped while GPS was still checking for a drive: walking away ends the check. */
+    private var probeWatchingSteps = false
+    private lateinit var stepWatch: StepWatch
     private var watchdogJob: Job? = null
     private var ending = false
     private var restartAfterEnding = false
@@ -105,6 +112,7 @@ class DriveTrackingService : LifecycleService() {
         super.onCreate()
         repository = TripRepository.get(this)
         locationClient = LocationServices.getFusedLocationProviderClient(this)
+        stepWatch = StepWatch(this)
         // Speed GPS up while the live dash is open, and back down when it closes.
         lifecycleScope.launch {
             DriveState.dashViewers.map { it > 0 }.distinctUntilChanged().collect {
@@ -115,7 +123,8 @@ class DriveTrackingService : LifecycleService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        if (!enterForeground()) {
+        if (!enterForeground() && tripId == null && probe == null && startJob == null) {
+            // Only give up if nothing is being recorded: a drive in progress keeps going.
             stopSelf()
             return START_NOT_STICKY
         }
@@ -129,30 +138,7 @@ class DriveTrackingService : LifecycleService() {
                 if (intent.hasExtra(EXTRA_CAR_ID)) onCarIdentified(intent.getLongExtra(EXTRA_CAR_ID, -1))
                 onVehicleEntered(DriveTrigger.fromName(intent.getStringExtra(EXTRA_TRIGGER)))
             }
-            ACTION_VEHICLE_EXIT -> {
-                val fromBluetooth = intent.getBooleanExtra(EXTRA_FROM_BLUETOOTH, false)
-                if (probe != null && tripId == null && startJob == null) {
-                    // Left the "vehicle" before GPS saw any driving: a false start. A Bluetooth
-                    // drop isn't proof (a passenger's phone may have taken over), so GPS keeps
-                    // checking until its own time limit instead.
-                    if (!fromBluetooth) falseStart()
-                } else if (exitJob == null) {
-                    val signalAt = System.currentTimeMillis()
-                    exitJob = lifecycleScope.launch {
-                        delay(EXIT_GRACE_MS)
-                        val lastDriving = tracker?.lastDrivingMillis
-                        exitJob = null
-                        if (lastDriving == null || DriveExit.shouldEnd(signalAt, lastDriving)) {
-                            // A confirmed Bluetooth drop marks exactly when the drive ended.
-                            requestEnd(endAt = if (fromBluetooth) maxOf(signalAt, lastDriving ?: 0L) else null)
-                        } else {
-                            // GPS shows the car kept driving: the signal was false. The drive
-                            // ends later when we really get out, or the car stays parked.
-                            Log.i(TAG, "Ignored exit signal (bluetooth=$fromBluetooth): still driving")
-                        }
-                    }
-                }
-            }
+            ACTION_VEHICLE_EXIT -> onVehicleExit(intent.getBooleanExtra(EXTRA_FROM_BLUETOOTH, false))
             ACTION_STOP -> if (probe != null && tripId == null && startJob == null) falseStart() else requestEnd()
         }
         return START_STICKY
@@ -172,9 +158,108 @@ class DriveTrackingService : LifecycleService() {
         }
     }
 
+    /**
+     * We may have left the car: the car's Bluetooth dropped, or the motion sensors think so.
+     * Neither is proof on its own, so the signal is followed with GPS and the step counter
+     * (see [ExitWatch]): walking ends the drive right away, the car carrying on means the
+     * signal was false, and otherwise the drive ends after a short wait.
+     */
+    private fun onVehicleExit(fromBluetooth: Boolean) {
+        if (ending) return
+        if (!fromBluetooth && TrackingPrefs.isCarBluetoothConnected(this)) {
+            // Still connected to the car, so we're still in it: the sensors often say
+            // "left the vehicle" while stopped in traffic or at a long light.
+            Log.i(TAG, "Ignored motion-sensor exit: car Bluetooth still connected")
+            return
+        }
+        val starting = startJob
+        if (starting != null) {
+            // A drive is being set up: decide once we know whether it's a drive or still a check.
+            lifecycleScope.launch {
+                starting.join()
+                onVehicleExit(fromBluetooth)
+            }
+            return
+        }
+        val now = System.currentTimeMillis()
+        if (probe != null && tripId == null) {
+            if (!fromBluetooth) {
+                // Left the "vehicle" before GPS saw any driving: a false start.
+                falseStart()
+            } else {
+                // The car's Bluetooth dropped before any driving. It isn't proof (a passenger's
+                // phone may have taken over), so GPS gets a few more minutes, unless we walk off.
+                probeDeadline = minOf(probeDeadline, now + BT_DROP_PROBE_MS)
+                probeWatchingSteps = true
+                stepWatch.start()
+                stepWatch.reset()
+            }
+            return
+        }
+        if (tripId == null) return
+        if (fromBluetooth) carBluetoothLost = true
+        val current = exitWatch
+        // A Bluetooth drop is the better signal (it knows when the drive ended), so it replaces
+        // a motion-sensor one; otherwise the first signal keeps being followed.
+        if (current != null && !current.carryOn && (current.fromBluetooth || !fromBluetooth)) return
+        watchExit(ExitWatch(now, fromBluetooth, if (fromBluetooth) BT_EXIT_GRACE_MS else EXIT_GRACE_MS))
+    }
+
+    private fun watchExit(watch: ExitWatch) {
+        exitWatch = watch
+        stepWatch.start()
+        stepWatch.reset()
+        if (exitJob?.isActive == true) return
+        exitJob = lifecycleScope.launch {
+            while (isActive) {
+                delay(EXIT_CHECK_INTERVAL_MS)
+                if (ending) break
+                val current = exitWatch ?: break
+                val now = System.currentTimeMillis()
+                when (val verdict = current.decide(now, tracker?.lastDrivingMillis, stepWatch.steps)) {
+                    ExitVerdict.Wait -> Unit
+                    is ExitVerdict.End -> {
+                        clearExitWatch()
+                        requestEnd(endAt = verdict.endAtMillis)
+                        break
+                    }
+                    ExitVerdict.StillDriving -> {
+                        Log.i(TAG, "Ignored exit signal (bluetooth=${current.fromBluetooth}): still driving")
+                        if (carBluetoothLost) {
+                            // The car's Bluetooth is gone (a passenger's phone took it) but we're
+                            // still driving: from here on, getting out and walking ends the drive.
+                            exitWatch = ExitWatch(now, fromBluetooth = true, graceMillis = BT_EXIT_GRACE_MS, carryOn = true)
+                            stepWatch.reset()
+                        } else {
+                            clearExitWatch()
+                            break
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun clearExitWatch() {
+        exitWatch = null
+        if (!probeWatchingSteps) stepWatch.stop()
+    }
+
     private fun onVehicleEntered(trigger: DriveTrigger) {
-        exitJob?.cancel()
-        exitJob = null
+        if (trigger == DriveTrigger.BLUETOOTH) carBluetoothLost = false
+        if (probeWatchingSteps && trigger == DriveTrigger.BLUETOOTH) {
+            probeWatchingSteps = false
+            stepWatch.stop()
+        }
+        if (carBluetoothLost && exitWatch != null) {
+            // Back "in a vehicle" by the sensors, but the car's Bluetooth is still gone:
+            // keep watching for walking away.
+            exitWatch = exitWatch?.copy(carryOn = true)
+        } else {
+            exitJob?.cancel()
+            exitJob = null
+            clearExitWatch()
+        }
         when {
             ending -> {
                 restartAfterEnding = true
@@ -199,7 +284,7 @@ class DriveTrackingService : LifecycleService() {
     private suspend fun startDetection(trigger: DriveTrigger) {
         val now = System.currentTimeMillis()
         val resuming = trigger == DriveTrigger.MANUAL ||
-            writeLock.withLock { repository.findResumableTrip(now, RESUME_WINDOW_MS) } != null
+            writeLock.withLock { findResumableTrip(now) } != null
         if (resuming) {
             beginTrip(now)
             startJob = null
@@ -224,9 +309,21 @@ class DriveTrackingService : LifecycleService() {
         probeJob = lifecycleScope.launch {
             while (isActive) {
                 delay(PROBE_CHECK_INTERVAL_MS)
-                if (probe != null && tripId == null && startJob == null &&
-                    System.currentTimeMillis() >= probeDeadline
-                ) {
+                if (probe == null || tripId != null || startJob != null) continue
+                val now = System.currentTimeMillis()
+                if (probeWatchingSteps && (stepWatch.steps ?: 0) >= ExitWatch.WALK_STEPS) {
+                    // The car's Bluetooth dropped and we walked off: no drive.
+                    falseStart()
+                    break
+                }
+                if (now >= probeDeadline) {
+                    if (!probeWatchingSteps && TrackingPrefs.isCarBluetoothConnected(this@DriveTrackingService) &&
+                        now - probeStartedAt < BT_MAX_PROBE_MS
+                    ) {
+                        // Still connected to the car (warming it up, clearing snow): keep waiting to set off.
+                        probeDeadline = now + PROBE_CHECK_INTERVAL_MS
+                        continue
+                    }
                     falseStart()
                     break
                 }
@@ -263,7 +360,7 @@ class DriveTrackingService : LifecycleService() {
         val now = System.currentTimeMillis()
         val newTracker = TripDistanceTracker(startTimeMillis = startTime)
         val id = writeLock.withLock {
-            val resumable = repository.findResumableTrip(now, RESUME_WINDOW_MS)
+            val resumable = findResumableTrip(now)
             repository.closeAbandonedTrips(exceptTripId = resumable?.id, minDistanceMeters = MIN_TRIP_METERS)
             if (resumable != null) {
                 newTracker.restore(
@@ -278,18 +375,30 @@ class DriveTrackingService : LifecycleService() {
         }
         tracker = newTracker
         tripId = id
+        TrackingPrefs.setHeartbeat(this, id, now)
         tripStartTime = repository.trip(id)?.startTime ?: startTime
         recentSpeeds = emptyList()
         DriveState.setActiveTrip(id)
         publishLive(null, null)
     }
 
+    private suspend fun findResumableTrip(now: Long) =
+        repository.findResumableTrip(now, RESUME_WINDOW_MS) { TrackingPrefs.heartbeatFor(this, it) }
+
     private fun startWatchdog() {
         watchdogJob?.cancel()
         watchdogJob = lifecycleScope.launch {
             while (isActive) {
                 delay(WATCHDOG_INTERVAL_MS)
-                if (tracker?.isStationary(System.currentTimeMillis(), STATIONARY_TIMEOUT_MS) == true) {
+                val now = System.currentTimeMillis()
+                TrackingPrefs.setHeartbeat(this@DriveTrackingService, tripId, now)
+                // Connected to the car, a long wait (drive-through, traffic jam) is still the drive.
+                val timeout = if (TrackingPrefs.isCarBluetoothConnected(this@DriveTrackingService)) {
+                    STATIONARY_TIMEOUT_CAR_BT_MS
+                } else {
+                    STATIONARY_TIMEOUT_MS
+                }
+                if (tracker?.isStationary(now, timeout) == true) {
                     requestEnd()
                     break
                 }
@@ -411,6 +520,10 @@ class DriveTrackingService : LifecycleService() {
         probe = null
         exitJob?.cancel()
         exitJob = null
+        exitWatch = null
+        carBluetoothLost = false
+        probeWatchingSteps = false
+        stepWatch.stop()
         watchdogJob?.cancel()
         watchdogJob = null
 
@@ -437,6 +550,7 @@ class DriveTrackingService : LifecycleService() {
         }
         tripId = null
         tracker = null
+        TrackingPrefs.setHeartbeat(this, null, 0)
         // Keep the car if its Bluetooth just started the next drive.
         if (!restartAfterEnding) triggerCarId = null
         notifiedDistanceTenths = -1L
@@ -475,6 +589,7 @@ class DriveTrackingService : LifecycleService() {
 
     override fun onDestroy() {
         locationClient.removeLocationUpdates(locationCallback)
+        stepWatch.stop()
         locationActive = false
         DriveState.isServiceRunning = false
         DriveState.setActiveTrip(null)
@@ -578,8 +693,13 @@ class DriveTrackingService : LifecycleService() {
 
         const val MIN_TRIP_METERS = 500.0
         private const val EXIT_GRACE_MS = 3 * 60_000L
+        private const val BT_EXIT_GRACE_MS = 2 * 60_000L
+        private const val EXIT_CHECK_INTERVAL_MS = 5_000L
+        private const val BT_DROP_PROBE_MS = 3 * 60_000L
+        private const val BT_MAX_PROBE_MS = 30 * 60_000L
         private const val STATIONARY_TIMEOUT_MS = 10 * 60_000L
-        private const val RESUME_WINDOW_MS = 10 * 60_000L
+        private const val STATIONARY_TIMEOUT_CAR_BT_MS = 20 * 60_000L
+        const val RESUME_WINDOW_MS = 10 * 60_000L
         private const val WATCHDOG_INTERVAL_MS = 30_000L
         private const val PROBE_CHECK_INTERVAL_MS = 15_000L
         private const val STATION_LOOKUP_TIMEOUT_MS = 40_000L
@@ -590,6 +710,9 @@ class DriveTrackingService : LifecycleService() {
 
         fun vehicleExited(context: Context, fromBluetooth: Boolean = false) =
             send(context, ACTION_VEHICLE_EXIT, extras = { putExtra(EXTRA_FROM_BLUETOOTH, fromBluetooth) })
+
+        /** Picks an interrupted drive back up (checks with GPS as usual if there isn't one). */
+        fun resume(context: Context) = send(context, ACTION_START, DriveTrigger.ACTIVITY)
 
         fun startManually(context: Context) = send(context, ACTION_START, DriveTrigger.MANUAL)
 
