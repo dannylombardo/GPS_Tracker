@@ -25,8 +25,6 @@ import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NearMe
 import androidx.compose.material.icons.rounded.Palette
-import com.dannylombardo.gpstracker.ui.theme.LayoutPreset
-import com.dannylombardo.gpstracker.ui.theme.DesignSet
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -39,17 +37,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dannylombardo.gpstracker.data.DriveBin
-import com.dannylombardo.gpstracker.ui.theme.ThemeMode
-import com.dannylombardo.gpstracker.ui.theme.dynamicColorSupported
 import com.dannylombardo.gpstracker.ui.theme.apple
 
-/** Appearance, gas station spotting, cars and Recently deleted, in Android settings-style groups. */
+/** Tracking, gas station spotting, cars and your data, in settings-style groups. */
 @Composable
 internal fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
-    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
-    val wallpaperColors by viewModel.wallpaperColors.collectAsStateWithLifecycle()
-    val appearance by viewModel.appearance.collectAsStateWithLifecycle()
-    val countUp by viewModel.countUp.collectAsStateWithLifecycle()
     val stationSpotting by viewModel.stationSpotting.collectAsStateWithLifecycle()
     val carBluetooth by viewModel.carBluetooth.collectAsStateWithLifecycle()
     val autoTrack by viewModel.autoTrack.collectAsStateWithLifecycle()
@@ -79,61 +71,6 @@ internal fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(28.dp),
         ) {
             LargeTitle("Settings")
-
-            GroupedSection(
-                header = "Appearance",
-                footer = when (themeMode) {
-                    ThemeMode.System -> "Matches your phone's light or dark setting."
-                    ThemeMode.Light -> "Always light."
-                    ThemeMode.Dark -> "Always dark."
-                },
-            ) {
-                Column(Modifier.padding(12.dp)) {
-                    SegmentedControl(
-                        options = listOf("Automatic", "Light", "Dark"),
-                        selected = themeMode.ordinal,
-                        onSelect = { viewModel.setThemeMode(ThemeMode.entries[it]) },
-                        icons = listOf(Icons.Rounded.BrightnessAuto, Icons.Rounded.LightMode, Icons.Rounded.DarkMode),
-                    )
-                }
-                RowDivider(inset = 16.dp)
-                GroupedRow(
-                    "Look & feel",
-                    icon = Icons.Rounded.Palette,
-                    iconColor = MaterialTheme.colorScheme.primary,
-                    subtitle = listOf(
-                        if (wallpaperColors && dynamicColorSupported) "Wallpaper colours" else appearance.colors.label,
-                        LayoutPreset.matching(appearance.layout)?.label ?: "Custom layout",
-                        DesignSet.matching(appearance.designs)?.label?.let { "$it designs" } ?: "Mixed designs",
-                    ).joinToString(" · "),
-                    showChevron = true,
-                    onClick = { viewModel.openAppearance(0) },
-                )
-                RowDivider(inset = 16.dp)
-                GroupedRow(
-                    "Count up kilometres",
-                    icon = Icons.Rounded.Speed,
-                    iconColor = MaterialTheme.apple.orange,
-                    subtitle = if (countUp) "Counts up once when you open the app" else "Totals show straight away",
-                    onClick = { viewModel.setCountUp(!countUp) },
-                    trailing = { AppSwitch(checked = countUp, onCheckedChange = viewModel::setCountUp) },
-                )
-            }
-
-            var appIcon by remember(context) { mutableStateOf(AppIcon.current(context)) }
-            GroupedSection(
-                header = "App icon",
-                footer = "Your home screen can take a few seconds to show the new icon. " +
-                    "Some launchers take the app off the home screen when it changes; add it back from the app drawer.",
-            ) {
-                AppIconPicker(
-                    selected = appIcon,
-                    onSelect = {
-                        AppIcon.apply(context, it)
-                        appIcon = it
-                    },
-                )
-            }
 
             GroupedSection(
                 header = "Tracking",

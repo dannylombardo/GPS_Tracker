@@ -55,6 +55,7 @@ import com.dannylombardo.gpstracker.data.Car
 import com.dannylombardo.gpstracker.garage.Maintenance
 import com.dannylombardo.gpstracker.garage.Recap
 import com.dannylombardo.gpstracker.ui.GlassCard
+import com.dannylombardo.gpstracker.ui.cardSurface
 import com.dannylombardo.gpstracker.ui.HeroCard
 import com.dannylombardo.gpstracker.ui.LargeTitle
 import com.dannylombardo.gpstracker.ui.SectionTitle
@@ -166,19 +167,19 @@ internal fun LiveBanner(speedKmh: Int?, km: Double, onClick: () -> Unit) {
     val dot by pulse.animateFloat(0.3f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "dot")
     HeroCard(GarageColors.live, modifier = Modifier.clickable(onClick = onClick), watermark = Icons.Rounded.Speed) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(10.dp).alpha(dot).background(Color.White, CircleShape))
+            Box(Modifier.size(10.dp).alpha(dot).background(MaterialTheme.apple.green, CircleShape))
             Spacer(Modifier.width(8.dp))
-            GaugeLabel("Live · tap for the dash", color = Color.White.copy(alpha = 0.9f))
+            GaugeLabel("Live · tap for the dash", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f))
         }
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 speedKmh?.toString() ?: "–",
                 style = MaterialTheme.typography.displayMedium.tabular(),
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
             )
-            Text(" km/h", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.85f), modifier = Modifier.padding(bottom = 8.dp))
+            Text(" km/h", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f), modifier = Modifier.padding(bottom = 8.dp))
             Spacer(Modifier.weight(1f))
-            Text("${kmNumber(km * 1000)} km", style = MaterialTheme.typography.titleLarge.tabular(), color = Color.White, modifier = Modifier.padding(bottom = 6.dp))
+            Text("${kmNumber(km * 1000)} km", style = MaterialTheme.typography.titleLarge.tabular(), color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(bottom = 6.dp))
         }
     }
 }
@@ -219,11 +220,11 @@ private fun CarCard(g: CarGarage, onEdit: () -> Unit) {
     HeroCard(GarageColors.carbon, modifier = Modifier.clickable(onClick = onEdit), watermark = Icons.Rounded.DirectionsCar) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                GaugeLabel(g.spec?.title?.let { g.car.name } ?: "Your car", color = Color(0xFFFF4D40))
+                GaugeLabel(g.spec?.title?.let { g.car.name } ?: "Your car", color = MaterialTheme.colorScheme.primary)
                 Text(
                     g.spec?.title ?: g.car.name,
                     style = MaterialTheme.typography.headlineSmall,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -231,18 +232,18 @@ private fun CarCard(g: CarGarage, onEdit: () -> Unit) {
             Box(
                 Modifier
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.14f))
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f))
                     .padding(horizontal = 12.dp, vertical = 6.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Tune, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                    Icon(Icons.Rounded.Tune, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(if (g.spec == null) "Add specs" else "Specs", style = MaterialTheme.typography.labelMedium, color = Color.White)
+                    Text(if (g.spec == null) "Add specs" else "Specs", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
                 }
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            GaugeLabel(if (g.spec?.odometerKm != null) "Odometer" else "Tracked by the app", color = Color.White.copy(alpha = 0.6f))
+            GaugeLabel(if (g.spec?.odometerKm != null) "Odometer" else "Tracked by the app", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
             OdometerDigits(g.odometerKm)
         }
         val spec = g.spec
@@ -285,8 +286,8 @@ private fun MileageCard(g: CarGarage) {
 @Composable
 private fun DarkFigure(label: String, value: String) {
     Column {
-        Text(value, style = MaterialTheme.typography.titleMedium.tabular(), color = Color.White, maxLines = 1)
-        GaugeLabel(label, color = Color.White.copy(alpha = 0.6f))
+        Text(value, style = MaterialTheme.typography.titleMedium.tabular(), color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+        GaugeLabel(label, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
     }
 }
 
@@ -472,7 +473,6 @@ internal fun RecapStrip(months: List<YearMonth>, years: List<Int>, onOpen: (Reca
         }
         return
     }
-    val palettes = listOf(GarageColors.racing, GarageColors.night, GarageColors.ocean, GarageColors.sunset, GarageColors.gold)
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -483,13 +483,12 @@ internal fun RecapStrip(months: List<YearMonth>, years: List<Int>, onOpen: (Reca
                 Modifier
                     .width(if (period is Recap.Period.Year) 150.dp else 128.dp)
                     .height(170.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Brush.linearGradient(palettes[i % palettes.size]))
+                    .cardSurface(RoundedCornerShape(22.dp))
                     .clickable { onOpen(period) }
                     .padding(14.dp),
             ) {
                 Column(Modifier.align(Alignment.TopStart)) {
-                    GaugeLabel(if (period is Recap.Period.Year) "Year wrapped" else "Month wrapped", color = Color.White.copy(alpha = 0.8f))
+                    GaugeLabel(if (period is Recap.Period.Year) "Year wrapped" else "Month wrapped")
                 }
                 Text(
                     when (period) {
@@ -498,7 +497,7 @@ internal fun RecapStrip(months: List<YearMonth>, years: List<Int>, onOpen: (Reca
                             "\n" + period.month.year
                     },
                     style = MaterialTheme.typography.headlineMedium,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.align(Alignment.BottomStart),
                 )
             }

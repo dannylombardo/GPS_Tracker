@@ -31,11 +31,8 @@ class MainActivity : ComponentActivity() {
         // On recreation (e.g. rotation) the view model still has any open fill-up form or drive.
         if (savedInstanceState == null) handle(intent)
         setContent {
-            val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
-            val wallpaperColors by viewModel.wallpaperColors.collectAsStateWithLifecycle()
-            val appearance by viewModel.appearance.collectAsStateWithLifecycle()
-            AppTheme(themeMode, wallpaperColors, appearance) {
-                // Status and navigation bar icons follow the app's theme, which can differ from the phone's.
+            AppTheme {
+                // Status and navigation bar icons follow light or dark mode.
                 val dark = LocalDarkTheme.current
                 DisposableEffect(dark) {
                     val style = if (dark) {

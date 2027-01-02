@@ -159,18 +159,16 @@ private fun LazyListScope.liveSection(
     item(key = "hero") {
         val red = MaterialTheme.apple.racing
         HeroCard(listOf(red, red.copy(red = 0.55f, green = 0f, blue = 0f)), watermark = Icons.Rounded.Speed) {
-            Text("Performance meter", style = MaterialTheme.typography.titleLarge, color = Color.White)
+            Text("Performance meter", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
             Text(
                 "Stop, wait for Ready, launch. Times 0-60 mph, 0-100 km/h, 60 ft, 1/8, 1/4 and 1/2 mile, roll-ons and braking, with trap speeds.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.85f),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
             )
             PrimaryButton(
                 if (active) "Open live timer" else "Start from a stop",
                 onClick = { if (active) vm.open(RacingPage.Live) else vm.start(RacingMode.Drag) },
                 icon = Icons.Rounded.PlayArrow,
-                container = Color.White,
-                content = red,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -338,18 +336,16 @@ private fun LazyListScope.trackSection(vm: RacingViewModel, tracks: List<TrackSu
     item(key = "lap-hero") {
         val green = Color(0xFF0B7A3E)
         HeroCard(listOf(green, Color(0xFF053D20)), watermark = Icons.Rounded.SportsScore) {
-            Text("Lap timer", style = MaterialTheme.typography.titleLarge, color = Color.White)
+            Text("Lap timer", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
             Text(
                 "Live lap times, splits and a running gap to your best lap. Pick a saved track, or start a new one and drop the start/finish line as you cross it.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.85f),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
             )
             PrimaryButton(
                 if (active) "Open lap timer" else "New track",
                 onClick = { if (active) vm.open(RacingPage.Live) else vm.start(RacingMode.Laps) },
                 icon = Icons.Rounded.Flag,
-                container = Color.White,
-                content = green,
                 modifier = Modifier.fillMaxWidth(),
             )
         }

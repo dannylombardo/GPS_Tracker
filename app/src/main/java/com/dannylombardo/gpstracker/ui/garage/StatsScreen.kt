@@ -165,7 +165,7 @@ internal fun StatsScreen(vm: GarageViewModel, listState: LazyListState, padding:
 /** Every kilometre you've driven, counting up once per app launch, and how far that is around the Earth. */
 @Composable
 private fun LifetimeCard(f: FunStats.Summary) {
-    val white = Color.White
+    val white = MaterialTheme.colorScheme.onSurface
     HeroCard(GarageColors.night, watermark = Icons.Rounded.Public) {
         GaugeLabel(
             f.firstDrive?.let { "All time · since ${it.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))}" } ?: "All time",
@@ -187,7 +187,7 @@ private fun LifetimeCard(f: FunStats.Summary) {
                 style = MaterialTheme.typography.titleSmall,
                 color = white,
             )
-            ProgressBar(laps - laps.toInt(), Color(0xFF7FD4FF), height = 6.dp)
+            ProgressBar(laps - laps.toInt(), MaterialTheme.colorScheme.primary, height = 6.dp)
         }
     }
 }
@@ -195,8 +195,8 @@ private fun LifetimeCard(f: FunStats.Summary) {
 @Composable
 private fun LightFigure(label: String, value: String) {
     Column {
-        Text(value, style = MaterialTheme.typography.titleMedium.tabular(), color = Color.White, maxLines = 1)
-        GaugeLabel(label, color = Color.White.copy(alpha = 0.65f))
+        Text(value, style = MaterialTheme.typography.titleMedium.tabular(), color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+        GaugeLabel(label, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
     }
 }
 

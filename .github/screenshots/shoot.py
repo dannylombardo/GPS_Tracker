@@ -131,6 +131,9 @@ def tour(suffix):
     if tap("Stats & badges"):
         shot(f"06b-stats-{suffix}")
     launch()
+    tap("Racing")
+    shot(f"08-racing-{suffix}")
+    launch()
     tap("Settings")
     shot(f"07-settings-{suffix}")
     back()

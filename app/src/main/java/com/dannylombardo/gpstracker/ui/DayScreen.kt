@@ -132,7 +132,7 @@ private fun DayCard(summary: DailySummary, isToday: Boolean, onPrevious: () -> U
 
             CountingKm(summary.distanceMeters, color = onHero)
 
-            DayTimeline(summary.trips, summary.date, onHero)
+            DayTimeline(summary.trips, summary.date, MaterialTheme.colorScheme.primary)
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HeroStat("Drives", summary.driveCount.toString(), onHero, Modifier.weight(1f))
